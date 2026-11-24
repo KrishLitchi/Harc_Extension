@@ -1,0 +1,14 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Microphone access · Harness Commitments</title>
+<link rel="stylesheet" href="companion.css">
+<body style="padding:24px;max-width:520px;margin:auto">
+  <div class="card">
+    <h2>Allow the microphone</h2>
+    <p class="muted">Chrome only asks once per extension. Click the button, then choose Allow in Chrome's prompt. After that, go back to the Call Companion and press Listen.</p>
+    <p class="muted small">Dictation uses Chrome's built-in speech recognition, which sends the audio to Google's speech service. It hears only your microphone, not the customer. Nothing is stored by this extension beyond the text you keep.</p>
+    <div class="row"><button class="btn pri" id="go">Allow microphone</button></div>
+    <p id="msg" class="small" role="status"></p>
+  </div>
+  <script src="mic.js"></script>
+</body>

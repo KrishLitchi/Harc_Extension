@@ -80,6 +80,43 @@ async function init() {
   $('docs').addEventListener('click', () => chrome.tabs.create({ url: DOCS_URL }));
   $('whatsnew').addEventListener('click', () => chrome.tabs.create({ url: DOCS_URL + '/blob/main/CHANGELOG.md' }));
   $('opts').addEventListener('click', () => { chrome.runtime.openOptionsPage(); window.close(); });
+  const cmBtn = $('cm');
+  if (!info || !info.acct) cmBtn.disabled = true;
+  cmBtn.addEventListener('click', async () => {
+    if (!tab || !tab.id) return;
+    cmBtn.disabled = true;
+    try {
+      const res = await chrome.runtime.sendMessage({ type: 'ha-commitments', tabId: tab.id, url: tab.url });
+      if (res && res.ok) {
+        window.close();
+      } else if (res && res.needsPermission) {
+        chrome.runtime.openOptionsPage();
+        window.close();
+      } else {
+        showError((res && res.error) || 'Could not open the commitments check on this tab.');
+        cmBtn.disabled = false;
+      }
+    } catch (e) {
+      showError(String((e && e.message) || e));
+      cmBtn.disabled = false;
+    }
+  });
+
+  // Call Companion side panel. sidePanel.open must run inside this click, before any await.
+  const openPanel = (which) => {
+    chrome.storage.local.set({ haPanelIntent: { tab: which, at: Date.now() } });
+    if (chrome.sidePanel && tab) {
+      chrome.sidePanel.open({ windowId: tab.windowId }).then(() => window.close(), () => {
+        chrome.tabs.create({ url: chrome.runtime.getURL('companion.html?tab=' + which) });
+      });
+    } else {
+      chrome.tabs.create({ url: chrome.runtime.getURL('companion.html?tab=' + which) });
+    }
+  };
+  if (!info || !info.acct) $('disc').disabled = true;
+  $('disc').addEventListener('click', () => openPanel('discover'));
+  $('comp').addEventListener('click', () => openPanel('agenda'));
+  $('guide').addEventListener('click', () => chrome.tabs.create({ url: chrome.runtime.getURL('guide/architecture.html') }));
   initArc(tab);
 }
 

@@ -1,0 +1,336 @@
+{
+  "schema": "harc.plan/1",
+  "exportedAt": "2026-10-28T09:00:00.000Z",
+  "engagement": {
+    "customer": "Acme Corp (demo)",
+    "harnessAccountId": "ACMEDEMO",
+    "harcEngagementId": "demo-001",
+    "aeName": "Dana Fictional",
+    "psEngineer": "Riley Example"
+  },
+  "package": {
+    "modules": [
+      {
+        "code": "CI",
+        "name": "Continuous Integration",
+        "tier": "Level II"
+      },
+      {
+        "code": "CD",
+        "name": "Continuous Delivery",
+        "tier": "Level II"
+      }
+    ],
+    "notes": "Onboarding"
+  },
+  "modules": [
+    {
+      "module": "CI",
+      "answered": 5,
+      "total": 37,
+      "openQuestions": [
+        {
+          "id": "ci_artifact_inputs",
+          "text": "Where do builds pull dependencies and base images from? Include both internal and external sources.",
+          "owner": "customer",
+          "blocking": true
+        },
+        {
+          "id": "ci_artifact_outputs",
+          "text": "Where do CI builds publish their artifacts (container images, JARs, npm packages, etc.)?",
+          "owner": "customer",
+          "blocking": true
+        },
+        {
+          "id": "ci_language_frameworks",
+          "text": "List the primary languages, frameworks, and build tools used across repositories in CI scope.",
+          "owner": "customer",
+          "blocking": true
+        },
+        {
+          "id": "ci_build_infra_preference",
+          "text": "Which build infrastructure model is preferred for CI execution?",
+          "owner": "customer",
+          "blocking": true
+        },
+        {
+          "id": "ci_blockers_and_risks",
+          "text": "Are there any known technical, organizational, or timeline risks that could impact the CI migration?",
+          "owner": "customer",
+          "blocking": true
+        },
+        {
+          "id": "ci_module_stakeholders",
+          "text": "Identify the key people involved in this module's implementation, including their role and expected availability.",
+          "owner": "customer",
+          "blocking": true
+        },
+        {
+          "id": "ci_build_infra_details",
+          "text": "Describe the build environment: cluster or VM specs, OS requirements, network constraints, and any special hardware or access needs.",
+          "owner": "customer"
+        },
+        {
+          "id": "ci_rollout_phases",
+          "text": "Describe the planned or expected rollout phases: which teams, repositories, or pipeline types should migrate in each wave?",
+          "owner": "customer"
+        },
+        {
+          "id": "ci_branching_model",
+          "text": "What branching strategy do teams follow, and which branches trigger CI builds?",
+          "owner": "customer"
+        },
+        {
+          "id": "ci_monorepo_patterns",
+          "text": "If using monorepos, describe the structure and how CI should handle partial builds.",
+          "owner": "customer"
+        },
+        {
+          "id": "ci_containerization_pattern",
+          "text": "How are applications containerized? Describe Dockerfile patterns, multi-stage builds, and any shared base images.",
+          "owner": "customer"
+        },
+        {
+          "id": "ci_test_inventory",
+          "text": "List the test frameworks in use, the type of tests each covers, and approximate test counts.",
+          "owner": "customer"
+        },
+        {
+          "id": "ci_compliance_frameworks",
+          "text": "Which compliance frameworks or regulatory requirements affect CI pipeline design?",
+          "owner": "customer"
+        },
+        {
+          "id": "ci_product_gaps_and_custom_reqs",
+          "text": "Are there features in your current CI tool that are critical to keep, or any non-standard or custom requirements we should know about?",
+          "owner": "customer"
+        },
+        {
+          "id": "ci_timeline_constraints",
+          "text": "Are there hard deadlines or external events that constrain the migration timeline?",
+          "owner": "customer"
+        },
+        {
+          "id": "ci_test_intelligence_eligibility",
+          "text": "List your main repositories (or build areas) and the test framework each uses, noting any with large or slow test suites where running…",
+          "owner": "customer"
+        },
+        {
+          "id": "ci_cache_intelligence_plan",
+          "text": "Which dependency managers are in use, and are there any custom caching needs beyond standard lockfile-based caching?",
+          "owner": "customer"
+        },
+        {
+          "id": "ci_signing_requirements",
+          "text": "Are there requirements for signing container images or other build artifacts? Describe any existing signing infrastructure.",
+          "owner": "customer"
+        },
+        {
+          "id": "ci_sbom_slsa_requirements",
+          "text": "Are there requirements for SBOM generation or SLSA compliance? Describe the target compliance level and any existing processes.",
+          "owner": "customer"
+        },
+        {
+          "id": "ci_trigger_types",
+          "text": "What trigger patterns are needed for CI pipelines?",
+          "owner": "customer"
+        },
+        {
+          "id": "ci_quality_gate_types",
+          "text": "What quality gates are enforced in your CI pipelines today, or would you like to enforce going forward?",
+          "owner": "customer"
+        },
+        {
+          "id": "ci_opa_policies",
+          "text": "Do you need governance or policy rules automatically enforced on pipelines — for example, blocking a pipeline that doesn't meet a…",
+          "owner": "customer"
+        },
+        {
+          "id": "ci_pipeline_change_process",
+          "text": "How are changes to CI pipelines reviewed and approved?",
+          "owner": "customer"
+        },
+        {
+          "id": "ci_success_metrics",
+          "text": "What quantitative metrics will define a successful CI migration?",
+          "owner": "customer"
+        },
+        {
+          "id": "ci_team_readiness",
+          "text": "What is your team's current experience with Harness, and what training or enablement would help?",
+          "owner": "customer"
+        }
+      ]
+    },
+    {
+      "module": "CD",
+      "answered": 0,
+      "total": 40,
+      "openQuestions": [
+        {
+          "id": "cd_current_cd_tools",
+          "text": "Which deployment or continuous delivery tools are currently in use?",
+          "owner": "customer",
+          "blocking": true
+        },
+        {
+          "id": "cd_success_definition",
+          "text": "How will success be measured for the Harness CD implementation?",
+          "owner": "customer",
+          "blocking": true
+        },
+        {
+          "id": "cd_artifact_types",
+          "text": "What types of artifacts are deployed, and from which sources?",
+          "owner": "customer",
+          "blocking": true
+        },
+        {
+          "id": "cd_target_platforms",
+          "text": "What deployment target platforms are in scope?",
+          "owner": "customer",
+          "blocking": true
+        },
+        {
+          "id": "cd_target_details",
+          "text": "For each deployment target platform, describe the cluster/host inventory, namespaces, and any special infrastructure considerations.",
+          "owner": "customer",
+          "blocking": true
+        },
+        {
+          "id": "cd_manifest_types",
+          "text": "What manifest or configuration formats are used for deployments?",
+          "owner": "customer",
+          "blocking": true
+        },
+        {
+          "id": "cd_manifest_storage",
+          "text": "Where are manifests stored and how are they organized? Describe the repository structure and any conventions.",
+          "owner": "customer",
+          "blocking": true
+        },
+        {
+          "id": "cd_provisioning_needed",
+          "text": "Do deployment pipelines need to provision or update infrastructure as part of the deployment workflow?",
+          "owner": "customer",
+          "blocking": true
+        },
+        {
+          "id": "cd_environment_hierarchy",
+          "text": "Describe the environment hierarchy and promotion path for deployments.",
+          "owner": "customer",
+          "blocking": true
+        },
+        {
+          "id": "cd_gitops_vs_pipeline",
+          "text": "Will deployments be pipeline-based (push), GitOps-based (pull via Argo CD), or a hybrid? Describe the strategy per application or…",
+          "owner": "customer",
+          "blocking": true
+        },
+        {
+          "id": "cd_pipeline_storage",
+          "text": "Would you rather keep your pipeline definitions inside Harness, or store them as code in your own Git repositories? If in Git, what…",
+          "owner": "customer",
+          "blocking": true
+        },
+        {
+          "id": "cd_approval_types",
+          "text": "What approval mechanisms are required in deployment pipelines?",
+          "owner": "customer",
+          "blocking": true
+        },
+        {
+          "id": "cd_compliance_frameworks",
+          "text": "Which compliance frameworks or regulatory requirements affect deployment processes?",
+          "owner": "customer",
+          "blocking": true
+        },
+        {
+          "id": "cd_blockers_and_gaps",
+          "text": "What could slow down or complicate this implementation? Include known technical blockers, organizational dependencies, and any…",
+          "owner": "customer",
+          "blocking": true
+        },
+        {
+          "id": "cd_service_inventory",
+          "text": "How many services/applications are in scope for Harness CD? Describe the total and the phased rollout plan.",
+          "owner": "customer",
+          "blocking": true
+        },
+        {
+          "id": "cd_timeline",
+          "text": "Are there hard deadlines, compliance dates, or external dependencies that constrain the implementation timeline?",
+          "owner": "customer",
+          "blocking": true
+        },
+        {
+          "id": "cd_module_stakeholders",
+          "text": "Identify the key people involved in this module's implementation, including their role and expected availability.",
+          "owner": "customer",
+          "blocking": true
+        },
+        {
+          "id": "cd_strategy_matrix",
+          "text": "For each application type and environment combination, what deployment strategy is required?",
+          "owner": "customer"
+        },
+        {
+          "id": "cd_application_state_handling",
+          "text": "How do your applications handle state? Identify which services are stateless versus stateful, and where state lives (external…",
+          "owner": "customer"
+        },
+        {
+          "id": "cd_rollback_strategy",
+          "text": "Describe the rollback strategy for failed deployments — automatic vs manual, scope, and any data considerations.",
+          "owner": "customer"
+        },
+        {
+          "id": "cd_service_modeling",
+          "text": "How are your applications or microservices organized — what's the natural unit you deploy? Is each one independent, or are some grouped…",
+          "owner": "customer"
+        },
+        {
+          "id": "cd_migration_context",
+          "text": "Describe each tool's role and scale, and what's driving the move to Harness CD.",
+          "owner": "customer"
+        },
+        {
+          "id": "cd_multi_cluster",
+          "text": "If deploying to multiple clusters, describe the multi-cluster deployment strategy (sequential, parallel, region-based).",
+          "owner": "customer"
+        },
+        {
+          "id": "cd_artifact_promotion",
+          "text": "How are artifacts promoted across environments? Is the same artifact image used from dev through production, or are artifacts rebuilt per…",
+          "owner": "customer"
+        },
+        {
+          "id": "cd_traffic_management",
+          "text": "How is traffic managed during progressive deployments (Canary/Blue-Green)? Describe any service mesh, ingress controller, or load balancer…",
+          "owner": "customer"
+        }
+      ]
+    }
+  ],
+  "milestones": [
+    {
+      "id": "s1",
+      "title": "CI pipeline templates workshop",
+      "module": "CI",
+      "dueDate": "2026-11-05",
+      "status": "in_progress",
+      "percentComplete": 50,
+      "hoursBudget": 5.5,
+      "hoursLogged": 3,
+      "source": "harc"
+    },
+    {
+      "id": "s2",
+      "title": "CD deployment strategies",
+      "module": "CD",
+      "dueDate": "2026-11-19",
+      "status": "not_started",
+      "source": "harc"
+    }
+  ]
+}

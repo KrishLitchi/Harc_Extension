@@ -1,0 +1,12 @@
+<!doctype html><head><meta charset="utf-8"><title>Fake Meet (fictional)</title></head>
+<body><div id="stage">fake call</div>
+<div role="region" aria-label="Captions" id="caps"></div>
+<script>
+  window.__sent = [];
+  window.chrome = { runtime: { sendMessage: function (m) { window.__sent.push(m); }, onMessage: { addListener: function () {} } } };
+  window.setCaption = function (i, speaker, text) {
+    var caps = document.getElementById("caps"), b = caps.children[i];
+    if (!b) { b = document.createElement("div"); caps.appendChild(b); }
+    b.innerHTML = "<div>" + speaker + "</div><div>" + text + "</div>";
+  };
+</script></body>

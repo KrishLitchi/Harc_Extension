@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Harness Enterprise Advisor",
   "version": "6.7.0",
-  "description": "Audit a Harness account for best practices \u2014 and keep it in sync with the Arc implementation plan (delta, red flags, one-click apply). Runs in your logged-in Harness tab.",
+  "description": "Audit a Harness account, check it against the engagement (HArc answers, Kantata milestones, CIS benchmark), run PS calls with the Companion, and keep the account in sync with the Arc plan (delta, red flags, Update Arc).",
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",
@@ -25,6 +25,8 @@
   "permissions": [
     "scripting",
     "storage",
+    "sidePanel",
+    "unlimitedStorage",
     "alarms"
   ],
   "host_permissions": [
@@ -46,6 +48,18 @@
         "https://*.harness.io/*"
       ],
       "js": [
+        "pill.js"
+      ],
+      "css": [
+        "pill.css"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://*.harness.io/*"
+      ],
+      "js": [
         "arc/harness-session.js",
         "arc/harness-inventory.js",
         "arc/harness-apply.js",
@@ -57,5 +71,8 @@
       ],
       "run_at": "document_idle"
     }
-  ]
+  ],
+  "side_panel": {
+    "default_path": "companion.html"
+  }
 }

@@ -38,8 +38,18 @@ async function injectAdvisor(tabId) {
 // button sends an "ha-run" message here, and the service worker performs the same
 // MAIN-world injection. Keeping injection in the background keeps host-permission
 // fallback (options page) in one place and works regardless of popup lifecycle.
+// Commitments check: a separate, read-only panel. It is injected on its own (it does not need
+// the audit to have run) and only reads orgs / projects / user groups / roles via GET.
+async function injectCommitments(tabId) {
+  await chrome.scripting.executeScript({
+    target: { tabId },
+    world: "MAIN",
+    files: ["commitments-engine.js", "commitments-ui.js"]
+  });
+}
+
 chrome.runtime.onMessage.addListener((req, sender, sendResponse) => {
-  if (!req || req.type !== "ha-run") return;
+  if (!req || (req.type !== "ha-run" && req.type !== "ha-commitments")) return;
   (async () => {
     const tabId = req.tabId;
     if (!tabId || !/^https?:\/\//.test(req.url || "")) {
@@ -47,7 +57,8 @@ chrome.runtime.onMessage.addListener((req, sender, sendResponse) => {
       return;
     }
     try {
-      await injectAdvisor(tabId);
+      if (req.type === "ha-commitments") await injectCommitments(tabId);
+      else await injectAdvisor(tabId);
       sendResponse({ ok: true });
     } catch (e) {
       const msg = String((e && e.message) || e);
@@ -67,6 +78,17 @@ chrome.runtime.onInstalled.addListener((details) => {
   if (details.reason === "install") {
     chrome.storage.local.set({ ha_installed_at: Date.now() });
   }
+});
+
+// Call Companion side panel. The pill on Harness pages and the popup ask for it; sidePanel.open
+// needs the user's click, which the message carries. haPanelIntent tells the panel which tab to show.
+chrome.runtime.onMessage.addListener((req, sender, sendResponse) => {
+  if (!req || req.type !== "hc-open") return;
+  const windowId = (sender.tab && sender.tab.windowId) || req.windowId;
+  chrome.storage.local.set({ haPanelIntent: { tab: req.tab || "agenda", at: Date.now() } });
+  if (!chrome.sidePanel || windowId == null) { sendResponse({ ok: false, error: "Side panel unavailable" }); return; }
+  chrome.sidePanel.open({ windowId }).then(() => sendResponse({ ok: true }), (e) => sendResponse({ ok: false, error: String((e && e.message) || e) }));
+  return true;
 });
 
 // ============================================================================ Arc Bridge

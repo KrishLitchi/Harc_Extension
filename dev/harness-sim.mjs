@@ -26,6 +26,8 @@ const STATIC = new Map([
   ["/dev/chrome-shim.js", "dev/chrome-shim.js"],
   ["/background.js", "background.js"],
   ["/manifest.json", "manifest.json"],
+  ["/pill.js", "pill.js"],
+  ["/pill.css", "pill.css"],
   ["/arc/harness-session.js", "arc/harness-session.js"],
   ["/arc/harness-inventory.js", "arc/harness-inventory.js"],
   ["/arc/harness-apply.js", "arc/harness-apply.js"],
@@ -194,7 +196,7 @@ async function gateway(state, req, res, url) {
 }
 
 async function serveStatic(res, rel) {
-  const type = rel.endsWith(".png") ? "image/png" : rel.endsWith(".json") ? "application/json" : "text/javascript";
+  const type = rel.endsWith(".png") ? "image/png" : rel.endsWith(".json") ? "application/json" : rel.endsWith(".css") ? "text/css" : "text/javascript";
   send(res, 200, await readFile(join(ROOT, rel)), type);
 }
 

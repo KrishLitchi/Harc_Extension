@@ -1,0 +1,134 @@
+{
+  "schema": "harc.commitments/1",
+  "engagement": {
+    "customer": "Acme Corp (demo)",
+    "harnessAccountId": "ACMEDEMO",
+    "harcEngagementId": "demo-001",
+    "exportedAt": "2026-10-28"
+  },
+  "commitments": [
+    {
+      "id": "org-naming",
+      "kind": "org_naming",
+      "title": "Organizations are named acme_<businessunit>",
+      "rule": {
+        "pattern": "acme_[a-z]+",
+        "field": "identifier",
+        "example": "acme_payments"
+      },
+      "source": {
+        "module": "HSF",
+        "questionId": "hsf_org_structure_strategy",
+        "answer": "",
+        "confirmedBy": "Customer platform lead",
+        "confirmedAt": "2026-09-12"
+      }
+    },
+    {
+      "id": "orgs-expected",
+      "kind": "orgs_expected",
+      "title": "Four business-unit orgs plus a shared Platform org",
+      "rule": {
+        "identifiers": [
+          "acme_payments",
+          "acme_identity",
+          "acme_core",
+          "acme_internal",
+          "acme_platform"
+        ],
+        "allowAdditional": false
+      },
+      "source": {
+        "module": "HSF",
+        "questionId": "hsf_org_structure_strategy",
+        "answer": "",
+        "confirmedBy": "Customer platform lead",
+        "confirmedAt": "2026-09-12"
+      }
+    },
+    {
+      "id": "org-count",
+      "kind": "org_count_max",
+      "title": "No more than 6 organizations at go-live",
+      "rule": {
+        "max": 6
+      },
+      "source": {
+        "module": "PL",
+        "questionId": "hsf_org_structure_strategy",
+        "answer": "",
+        "confirmedBy": "Customer platform lead",
+        "confirmedAt": "2026-09-14"
+      }
+    },
+    {
+      "id": "proj-naming",
+      "kind": "project_naming",
+      "title": "Projects are <team>_<app>",
+      "rule": {
+        "pattern": "[a-z]+_[a-z0-9]+"
+      },
+      "source": {
+        "module": "PL",
+        "questionId": "hsf_org_structure_strategy",
+        "answer": "",
+        "confirmedBy": "Customer platform lead",
+        "confirmedAt": "2026-09-12"
+      }
+    },
+    {
+      "id": "proj-expected",
+      "kind": "projects_expected",
+      "title": "Payments org has checkout_web and ledger_api",
+      "scope": {
+        "org": "acme_payments"
+      },
+      "rule": {
+        "identifiers": [
+          "checkout_web",
+          "ledger_api"
+        ]
+      },
+      "source": {
+        "module": "PL",
+        "questionId": "hsf_org_structure_strategy",
+        "answer": "",
+        "confirmedBy": "Customer platform lead",
+        "confirmedAt": "2026-09-12"
+      }
+    },
+    {
+      "id": "ug-naming",
+      "kind": "user_group_naming",
+      "title": "User groups start with ug_",
+      "rule": {
+        "pattern": "ug_.*"
+      },
+      "source": {
+        "module": "PL",
+        "questionId": "hsf_org_structure_strategy",
+        "answer": "",
+        "confirmedBy": "Customer platform lead",
+        "confirmedAt": "2026-09-12"
+      }
+    },
+    {
+      "id": "roles-expected",
+      "kind": "custom_roles_expected",
+      "title": "One custom role: acme_release_manager",
+      "rule": {
+        "identifiers": [
+          "acme_release_manager"
+        ]
+      },
+      "internalNote": "Customer security team still reviewing the permission set.",
+      "source": {
+        "module": "PL",
+        "questionId": "hsf_org_structure_strategy",
+        "answer": "",
+        "confirmedBy": "Customer platform lead",
+        "confirmedAt": "2026-09-12"
+      }
+    }
+  ]
+}

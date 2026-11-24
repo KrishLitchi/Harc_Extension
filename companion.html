@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harness Call Companion</title>
+<link rel="stylesheet" href="companion.css">
+</head>
+<body>
+  <header class="hd">
+    <div class="hd-top">
+      <div class="lg" aria-hidden="true">H</div>
+      <div class="who">
+        <select id="cust" aria-label="Customer"></select>
+        <div class="sub" id="sub"></div>
+      </div>
+      <div class="timer" id="timer"></div>
+    </div>
+    <nav class="tabs" id="tabs" role="tablist">
+    </nav>
+  </header>
+  <main id="view"></main>
+  <div id="modal" class="modal" hidden></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="kb.js"></script>
+  <script src="commitments-engine.js"></script>
+  <script src="packstore.js"></script>
+  <script src="companion-core.js"></script>
+  <script src="companion-store.js"></script>
+  <script src="cis-checks.js"></script>
+  <script src="discover-engine.js"></script>
+  <script src="ask.js"></script>
+  <script src="companion.js"></script>
+</body>
+</html>

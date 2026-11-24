@@ -8,6 +8,7 @@
 import { simAdvisorScan } from "./sim-advisor-scan.mjs";
 
 const CONTENT_SCRIPTS = [
+  "/pill.js",
   "/arc/harness-session.js",
   "/arc/harness-inventory.js",
   "/arc/harness-apply.js",
@@ -61,6 +62,7 @@ export function renderHarnessPage({ accountId, arcUrl }) {
   document.cookie = "token=${token}; path=/; SameSite=Lax";
   window.__chromeShimConfig = { arcUrl: ${JSON.stringify(arcUrl)} };
 </script>
+<link rel="stylesheet" href="/pill.css">
 </head>
 <body>
 <nav class="nav"><i></i><i></i><i></i><i></i><i></i></nav>

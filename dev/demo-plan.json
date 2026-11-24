@@ -1,0 +1,36 @@
+{
+  "schema": "harc.plan/1",
+  "exportedAt": "2026-10-27T17:00:00Z",
+  "engagement": {
+    "customer": "Acme Corp (demo)",
+    "harnessAccountId": "ACMEDEMO",
+    "aeName": "Jordan Rivera",
+    "aeSlackId": "U012ABCDE",
+    "psEngineer": "Krish Mehta",
+    "slackChannel": "#acme-harness-onboarding"
+  },
+  "package": { "modules": [
+    { "code": "CI", "name": "Continuous Integration" },
+    { "code": "CD", "name": "Continuous Delivery" },
+    { "code": "IaCM", "name": "Infrastructure as Code Mgmt" },
+    { "code": "STO", "name": "Security Testing Orchestration" }
+  ] },
+  "modules": [
+    { "module": "CI", "answered": 18, "total": 22, "openQuestions": [
+      { "id": "ci-cache", "text": "Which build cache backend do you use today?", "owner": "customer", "blocking": false } ] },
+    { "module": "CD", "answered": 9, "total": 24, "openQuestions": [
+      { "id": "cd-envs", "text": "List the production environments and their approval owners.", "owner": "customer", "blocking": true },
+      { "id": "cd-rollback", "text": "Rollback policy per service tier?", "owner": "customer", "blocking": true },
+      { "id": "cd-canary", "text": "Draft the canary step template.", "owner": "ps", "blocking": false } ] },
+    { "module": "IaCM", "answered": 5, "total": 12, "openQuestions": [
+      { "id": "iac-state", "text": "Where is Terraform state stored?", "owner": "customer", "blocking": false } ] },
+    { "module": "PL", "answered": 11, "total": 14, "openQuestions": [] },
+    { "module": "GitOps", "answered": 2, "total": 10, "openQuestions": [
+      { "id": "go-argo", "text": "Number of Argo CD instances?", "owner": "customer", "blocking": false } ] }
+  ],
+  "milestones": [
+    { "id": "m1", "title": "ONBOARDING I - CI", "module": "CI", "dueDate": "2026-10-10", "status": "in_progress", "percentComplete": 85, "hoursBudget": 26, "hoursLogged": 24, "source": "harc" },
+    { "id": "m2", "title": "ONBOARDING II - CD", "module": "CD", "dueDate": "2026-11-05", "status": "in_progress", "percentComplete": 30, "hoursBudget": 42, "hoursLogged": 28, "source": "harc" },
+    { "id": "m3", "title": "ONBOARDING I - IaCM", "module": "IaCM", "dueDate": "2026-11-30", "status": "not_started", "hoursBudget": 20, "source": "harc" }
+  ]
+}
