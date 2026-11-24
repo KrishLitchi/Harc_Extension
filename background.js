@@ -79,7 +79,7 @@ chrome.runtime.onInstalled.addListener((details) => {
 
 const ARC_DEFAULT_URL = "http://localhost:3000";
 const ARC_PREFIX = "/api/bridge/v1/";
-const ARC_FILES = ["arc/harness-session.js", "arc/harness-inventory.js", "arc/harness-apply.js", "arc/arc-ui.js", "arc/arc-content.js"];
+const ARC_FILES = ["arc/harness-session.js", "arc/harness-inventory.js", "arc/harness-apply.js", "arc/arc-ui.js", "arc/advisor-rubric.js", "arc/advisor-audit.js", "arc/arc-ui-sync.js", "arc/arc-content.js"];
 
 function normalizeArcUrl(v) {
   try {

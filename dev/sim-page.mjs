@@ -3,13 +3,18 @@
 // It looks enough like Harness for a demo, sets a fake session `token` cookie (a JWT-shaped
 // string, never a real credential) and loads, in order: dev/chrome-shim.js, the REAL
 // background.js (as the "background" context) and the REAL arc/*.js content scripts (as the
-// "content" context), exactly the files manifest.json lists.
+// "content" context), exactly the files manifest.json lists. It also seeds the synthetic
+// Enterprise Advisor scan (dev/sim-advisor-scan.mjs) the advisor would have saved.
+import { simAdvisorScan } from "./sim-advisor-scan.mjs";
 
 const CONTENT_SCRIPTS = [
   "/arc/harness-session.js",
   "/arc/harness-inventory.js",
   "/arc/harness-apply.js",
   "/arc/arc-ui.js",
+  "/arc/advisor-rubric.js",
+  "/arc/advisor-audit.js",
+  "/arc/arc-ui-sync.js",
   "/arc/arc-content.js",
 ];
 
@@ -86,6 +91,7 @@ export function renderHarnessPage({ accountId, arcUrl }) {
     location.reload();
   });
 </script>
+<script>try { localStorage.setItem("ha_last_scan_v1", ${JSON.stringify(JSON.stringify(simAdvisorScan()))}); } catch (e) {}</script>
 <script src="/dev/chrome-shim.js"></script>
 <script>window.__chromeShim.enter("background");</script>
 <script src="/background.js"></script>

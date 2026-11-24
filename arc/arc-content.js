@@ -61,6 +61,9 @@
     error: null,
     log: [],
     pill: null,
+    writeback: null,
+    audit: null,
+    auditSent: false,
     pillDismissed: false,
   };
 
@@ -97,6 +100,19 @@
         else state.collapsed.add(id);
         render();
       },
+      onWbToggle: (id) => {
+        const sel = state.writeback && state.writeback.selected;
+        if (!sel) return;
+        if (sel.has(id)) sel.delete(id);
+        else sel.add(id);
+        render();
+      },
+      onWbAll: (on) => {
+        if (!state.writeback) return;
+        state.writeback.selected = new Set(on ? state.writeback.proposals.map((p) => p.id) : []);
+        render();
+      },
+      onWbApply: () => writeback(),
       onApply: (items) => applyItems(items),
       onApplyAll: () => applyItems((state.report.items || []).filter((i) => i.applyable && i.status === "missing")),
       onAdvise: (target) => advise(target),
@@ -220,6 +236,7 @@
       if (!state.report.items.some((i) => i.status !== "done")) state.filter = "all";
       updatePill();
       render();
+      await syncAdvisor();
       bg({
         type: "arc-cache",
         accountId: state.account.id,
@@ -228,6 +245,51 @@
     } catch (e) {
       fail(e);
     }
+  }
+
+  // ---------------------------------------------------------------- account → Arc
+
+  function showProposals(proposals, blocked, result) {
+    state.writeback = { proposals: proposals || [], selected: new Set((proposals || []).map((p) => p.id)), blocked, result: result || null, error: null };
+  }
+
+  /** After a reconcile: send the advisor audit (best effort) and load what the scan can write back. */
+  async function syncAdvisor() {
+    const id = state.engagement.id;
+    state.audit = NS.audit ? NS.audit.build(id, state.account.id) : null;
+    state.auditSent = false;
+    const jobs = [arc("GET", "/api/bridge/v1/sync/" + encodeURIComponent(id) + "/writeback")];
+    if (state.audit) jobs.push(arc("POST", "/api/bridge/v1/audit", { engagementId: id, audit: state.audit }));
+    const [preview, posted] = await Promise.allSettled(jobs);
+    if (preview.status === "fulfilled") showProposals(preview.value.proposals, preview.value.blocked);
+    else state.writeback = { proposals: [], selected: new Set(), error: "Could not load Update Arc: " + ((preview.reason && preview.reason.message) || preview.reason) };
+    if (posted && posted.status === "fulfilled") {
+      state.audit = posted.value.audit || state.audit;
+      state.auditSent = true;
+    }
+    render();
+  }
+
+  async function writeback() {
+    const wb = state.writeback;
+    const ids = wb ? wb.proposals.filter((p) => wb.selected.has(p.id)).map((p) => p.id) : [];
+    if (!ids.length || state.busy) return;
+    state.busy = "writeback";
+    wb.error = null;
+    render();
+    try {
+      const res = await arc("POST", "/api/bridge/v1/sync/" + encodeURIComponent(state.engagement.id) + "/writeback", { proposalIds: ids });
+      showProposals(res.proposals, undefined, { applied: res.applied.length, skipped: res.skipped.length });
+      state.report = res.report;
+      NS.apply.guard(state.report);
+      updatePill();
+      state.log.unshift({ at: new Date().toISOString(), outcome: "created", title: "Updated Arc discovery", detail: res.applied.length + " answer change(s)" });
+      ui && ui.toast && ui.toast("Arc updated — " + res.applied.length + " answer change(s)");
+    } catch (e) {
+      wb.error = "Could not update Arc: " + ((e && e.message) || e);
+    }
+    state.busy = null;
+    render();
   }
 
   function fail(e) {
@@ -391,6 +453,8 @@
   function resetForAccount() {
     state.engagement = null;
     state.report = null;
+    state.writeback = null;
+    state.audit = null;
     NS.apply.guard(null);
     state.phase = "connecting";
     state.log = [];

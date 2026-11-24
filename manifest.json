@@ -50,6 +50,9 @@
         "arc/harness-inventory.js",
         "arc/harness-apply.js",
         "arc/arc-ui.js",
+        "arc/advisor-rubric.js",
+        "arc/advisor-audit.js",
+        "arc/arc-ui-sync.js",
         "arc/arc-content.js"
       ],
       "run_at": "document_idle"

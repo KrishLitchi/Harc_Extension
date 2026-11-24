@@ -561,7 +561,8 @@ textarea.out{width:100%;min-height:260px;border:1px solid #cfd8e6;border-radius:
 
     function viewReport(state) {
       const flag = blockingFlag(state);
-      const kids = [flag ? wrongAccountBanner(flag) : null, summaryCard(state), tabs(state)];
+      const sync = NS.uiSync ? NS.uiSync.cards(state, H, { h, ring }) : [];
+      const kids = [flag ? wrongAccountBanner(flag) : null, summaryCard(state), ...sync, tabs(state)];
       if (state.filter === "flags") kids.push(...flagsView(state));
       else if (state.filter === "unplanned") kids.push(...unplannedView(state));
       else kids.push(...areasView(state));

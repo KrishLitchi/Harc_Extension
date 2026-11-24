@@ -124,7 +124,7 @@ describe("harness-apply guards", () => {
 
 // ------------------------------------------------------------------ arc-content.js
 
-function contentHarness({ linkConflict = null, confirm = true, reconcileReport = report([]) } = {}) {
+function contentHarness({ linkConflict = null, confirm = true, reconcileReport = report([]), routes = () => null } = {}) {
   const calls = [];
   const ui = {
     handlers: null,
@@ -136,6 +136,8 @@ function contentHarness({ linkConflict = null, confirm = true, reconcileReport =
   let linkAttempts = 0;
   const arcApi = (req) => {
     calls.push(req);
+    const routed = routes(req);
+    if (routed) return routed;
     if (req.path === "/api/bridge/v1/ping") return { ok: true, status: 200, data: { ok: true, version: "1" } };
     if (req.path.startsWith("/api/bridge/v1/engagements?")) {
       return { ok: true, status: 200, data: { engagements: [{ id: ENGAGEMENT, name: "Northwind Payments" }], linked: null } };
@@ -241,6 +243,99 @@ describe("arc-content link and apply", () => {
     await h.ui.handlers.onApplyAll();
     expect(h.ui.confirmApply).toHaveBeenCalledTimes(1);
     expect(h.session.call).toHaveBeenCalledWith("POST", "/ng/api/freeze", expect.anything());
+  });
+});
+
+// ------------------------------------------------------------------ advisor audit + Update Arc
+
+const CONFIRM_P = { id: "confirm:pl.pl_user_groups", kind: "confirm", module: "pl", questionId: "pl_user_groups", questionLabel: "User groups", title: 'Mark "User groups" done', detail: "3 of 3 match", itemIds: [] };
+const ROW_P = { id: "add-row:pl.pl_user_groups:user-group:/sre", kind: "add-row", module: "pl", questionId: "pl_user_groups", questionLabel: "User groups", title: "Add user group sre", detail: "", itemIds: [], row: { name: "sre" } };
+
+describe("advisor audit", () => {
+  beforeEach(async () => {
+    freshNamespace();
+    load("arc/advisor-rubric.js");
+    load("arc/advisor-audit.js");
+  });
+
+  // @req account-sync:10.1
+  it("summarises the advisor scan with the advisor's rubric, weights and bounds", async () => {
+    const { simAdvisorScan } = await import("./sim-advisor-scan.mjs");
+    const audit = globalThis.ArcBridge.audit.build(ENGAGEMENT, ACCOUNT, simAdvisorScan(Date.parse("2026-11-24T10:00:00Z")));
+    expect(audit).toMatchObject({ schema: "arc-bridge/advisor-audit@1", engagementId: ENGAGEMENT, accountId: ACCOUNT, scannedAt: "2026-11-24T10:00:00.000Z" });
+    const guard = audit.categories.find((c) => c.key === "guardrails");
+    expect(guard).toMatchObject({ label: "Enterprise Guardrails", score: 39 });
+    expect(guard.checks).toHaveLength(8);
+    expect(audit.score).toBeGreaterThan(0);
+    expect(audit.score).toBeLessThan(100);
+    expect(audit.initiatives.map((i) => i.severity)).toEqual(["critical", "high", "medium"]);
+    expect(audit.goingWell).toContain("Pipelines use templates not inline YAML");
+    expect(audit.dora).toEqual({ deploymentFrequency: "1.2/day", leadTime: "5.5 h (p50)", changeFailureRate: "14%" });
+    expect(audit.counts).toMatchObject({ pipelines: 9, projects: 4 });
+  });
+
+  // @req account-sync:10.1
+  it("returns null without a scan, or for a scan of another account", async () => {
+    const { simAdvisorScan } = await import("./sim-advisor-scan.mjs");
+    expect(globalThis.ArcBridge.audit.build(ENGAGEMENT, ACCOUNT, null)).toBeNull();
+    expect(globalThis.ArcBridge.audit.build(ENGAGEMENT, "OTHERACCT01", simAdvisorScan())).toBeNull();
+  });
+});
+
+describe("arc-content Update Arc", () => {
+  afterEach(() => {
+    delete globalThis.chrome;
+    localStorage.clear();
+  });
+
+  function syncHarness() {
+    let applied = false;
+    const routes = (req) => {
+      if (req.path.endsWith("/writeback") && req.method === "GET") return { ok: true, status: 200, data: { proposals: [CONFIRM_P, ROW_P] } };
+      if (req.path.endsWith("/writeback") && req.method === "POST") {
+        applied = true;
+        return { ok: true, status: 200, data: { applied: [CONFIRM_P], skipped: [], report: report([], []), proposals: [ROW_P] } };
+      }
+      if (req.path === "/api/bridge/v1/audit") return { ok: true, status: 200, data: { audit: req.body.audit } };
+      return null;
+    };
+    return { h: contentHarness({ routes }), applied: () => applied };
+  }
+
+  // @req account-sync:9.5, 10.1
+  it("after a scan posts the advisor audit and lists the proposals, all selected", async () => {
+    const { simAdvisorScan } = await import("./sim-advisor-scan.mjs");
+    localStorage.setItem("ha_last_scan_v1", JSON.stringify(simAdvisorScan()));
+    const { h } = syncHarness();
+    h.NS.rubric = undefined;
+    load("arc/advisor-rubric.js");
+    load("arc/advisor-audit.js");
+    await h.NS.app.open();
+    await h.ui.handlers.onLink(ENGAGEMENT);
+    const audits = h.calls.filter((c) => c.path === "/api/bridge/v1/audit");
+    expect(audits).toHaveLength(1);
+    expect(audits[0].body).toMatchObject({ engagementId: ENGAGEMENT, audit: { accountId: ACCOUNT } });
+    const st = h.NS.app.state;
+    expect(st.auditSent).toBe(true);
+    expect(st.writeback.proposals.map((p) => p.id)).toEqual([CONFIRM_P.id, ROW_P.id]);
+    expect([...st.writeback.selected]).toEqual([CONFIRM_P.id, ROW_P.id]);
+  });
+
+  // @req account-sync:9.5
+  it("writes only the selected proposals and shows the fresh report", async () => {
+    const { h } = syncHarness();
+    await h.NS.app.open();
+    await h.ui.handlers.onLink(ENGAGEMENT);
+    expect(h.calls.some((c) => c.path === "/api/bridge/v1/audit")).toBe(false);
+    h.ui.handlers.onWbToggle(ROW_P.id);
+    await h.ui.handlers.onWbApply();
+    const post = h.calls.find((c) => c.path.endsWith("/writeback") && c.method === "POST");
+    expect(post.body).toEqual({ proposalIds: [CONFIRM_P.id] });
+    const st = h.NS.app.state;
+    expect(st.writeback.result).toEqual({ applied: 1, skipped: 0 });
+    expect(st.writeback.proposals).toEqual([ROW_P]);
+    expect(st.report.items).toEqual([]);
+    expect(h.ui.toast).toHaveBeenCalledWith(expect.stringContaining("Arc updated"));
   });
 });
 

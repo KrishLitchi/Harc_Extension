@@ -30,6 +30,9 @@ const STATIC = new Map([
   ["/arc/harness-inventory.js", "arc/harness-inventory.js"],
   ["/arc/harness-apply.js", "arc/harness-apply.js"],
   ["/arc/arc-ui.js", "arc/arc-ui.js"],
+  ["/arc/advisor-rubric.js", "arc/advisor-rubric.js"],
+  ["/arc/advisor-audit.js", "arc/advisor-audit.js"],
+  ["/arc/arc-ui-sync.js", "arc/arc-ui-sync.js"],
   ["/arc/arc-content.js", "arc/arc-content.js"],
   ["/icons/icon48.png", "icons/icon48.png"],
 ]);
