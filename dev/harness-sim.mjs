@@ -35,6 +35,8 @@ const STATIC = new Map([
   ["/arc/advisor-rubric.js", "arc/advisor-rubric.js"],
   ["/arc/advisor-audit.js", "arc/advisor-audit.js"],
   ["/arc/arc-ui-sync.js", "arc/arc-ui-sync.js"],
+  ["/arc/arc-tracker.js", "arc/arc-tracker.js"],
+  ["/arc/arc-notify.js", "arc/arc-notify.js"],
   ["/arc/arc-content.js", "arc/arc-content.js"],
   ["/icons/icon48.png", "icons/icon48.png"],
 ]);
@@ -195,6 +197,21 @@ async function gateway(state, req, res, url) {
   return send(res, 404, { code: "RESOURCE_NOT_FOUND", message: "Simulator has no route " + key });
 }
 
+// Kantata and Slack stand-ins for the delivery-tracker Send (arc/arc-notify.js): the sim page
+// points the extension here, so a demo never reaches the real services. Every call is recorded.
+async function notifyMock(state, req, res, url) {
+  const body = await readBody(req);
+  const service = url.pathname.startsWith("/__sim/slack/") ? "slack" : "kantata";
+  const path = url.pathname.slice(service === "slack" ? "/__sim/slack".length : "/__sim/kantata/api/v1".length);
+  if (service === "kantata" && !String(req.headers.authorization || "").startsWith("Bearer ")) return send(res, 401, { errors: [{ message: "No token" }] });
+  state.notify.push({ at: new Date().toISOString(), service, method: req.method, path, body });
+  if (service === "slack") return send(res, 200, "ok", "text/plain");
+  const story = path.match(/^\/stories\/(\d+)\.json$/);
+  if (req.method === "PUT" && story) return send(res, 200, { count: 1, results: [{ key: "stories", id: story[1] }], stories: { [story[1]]: { id: story[1], ...(body && body.story) } } });
+  if (req.method === "POST" && path === "/posts.json") return send(res, 200, { count: 1, results: [{ key: "posts", id: String(9000 + state.notify.length) }] });
+  return send(res, 404, { errors: [{ message: "Simulator has no Kantata route " + req.method + " " + path }] });
+}
+
 async function serveStatic(res, rel) {
   const type = rel.endsWith(".png") ? "image/png" : rel.endsWith(".json") ? "application/json" : rel.endsWith(".css") ? "text/css" : "text/javascript";
   send(res, 200, await readFile(join(ROOT, rel)), type);
@@ -203,6 +220,7 @@ async function serveStatic(res, rel) {
 export function startSim(port = Number(process.env.PORT || 4600), opts = {}) {
   let state = initialAccount();
   state.log = [];
+  state.notify = [];
   const arcUrl = opts.arcUrl || process.env.ARC_URL || "http://localhost:3000";
   const server = createServer(async (req, res) => {
     try {
@@ -212,9 +230,11 @@ export function startSim(port = Number(process.env.PORT || 4600), opts = {}) {
       if (url.pathname === "/__sim/reset" && req.method === "POST") {
         state = initialAccount();
         state.log = [];
+        state.notify = [];
         return send(res, 200, { ok: true });
       }
-      if (url.pathname === "/__sim/state") return send(res, 200, { creates: state.log });
+      if (url.pathname === "/__sim/state") return send(res, 200, { creates: state.log, notify: state.notify });
+      if (url.pathname.startsWith("/__sim/kantata/api/v1/") || url.pathname.startsWith("/__sim/slack/")) return await notifyMock(state, req, res, url);
       if (url.pathname === "/" || url.pathname === "/ng" || url.pathname === "/ng/") {
         res.writeHead(302, { location: "/ng/account/" + ACCOUNT_ID + "/home/get-started" });
         return res.end();

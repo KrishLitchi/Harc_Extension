@@ -62,6 +62,7 @@
     log: [],
     pill: null,
     writeback: null,
+    tracker: null,
     audit: null,
     auditSent: false,
     pillDismissed: false,
@@ -69,6 +70,7 @@
 
   let ui = null;
   const render = () => ui && ui.render(state);
+  const trackerCtx = { state, arc, bg, render, toast: (m, bad) => ui && ui.toast && ui.toast(m, bad) };
 
   function ensureUi() {
     if (ui) return;
@@ -113,6 +115,7 @@
         render();
       },
       onWbApply: () => writeback(),
+      ...(NS.tracker ? NS.tracker.handlers(trackerCtx) : {}),
       onApply: (items) => applyItems(items),
       onApplyAll: () => applyItems((state.report.items || []).filter((i) => i.applyable && i.status === "missing")),
       onAdvise: (target) => advise(target),
@@ -260,7 +263,9 @@
     state.auditSent = false;
     const jobs = [arc("GET", "/api/bridge/v1/sync/" + encodeURIComponent(id) + "/writeback")];
     if (state.audit) jobs.push(arc("POST", "/api/bridge/v1/audit", { engagementId: id, audit: state.audit }));
+    const tracker = NS.tracker ? NS.tracker.load(trackerCtx) : Promise.resolve();
     const [preview, posted] = await Promise.allSettled(jobs);
+    await tracker;
     if (preview.status === "fulfilled") showProposals(preview.value.proposals, preview.value.blocked);
     else state.writeback = { proposals: [], selected: new Set(), error: "Could not load Update Arc: " + ((preview.reason && preview.reason.message) || preview.reason) };
     if (posted && posted.status === "fulfilled") {
@@ -454,6 +459,7 @@
     state.engagement = null;
     state.report = null;
     state.writeback = null;
+    state.tracker = null;
     state.audit = null;
     NS.apply.guard(null);
     state.phase = "connecting";

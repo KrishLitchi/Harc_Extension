@@ -16,6 +16,7 @@ const CONTENT_SCRIPTS = [
   "/arc/advisor-rubric.js",
   "/arc/advisor-audit.js",
   "/arc/arc-ui-sync.js",
+  "/arc/arc-tracker.js",
   "/arc/arc-content.js",
 ];
 
@@ -27,6 +28,22 @@ function b64url(obj) {
 export function fakeSessionToken(accountId) {
   const pad = "s".repeat(220);
   return b64url({ alg: "HS256", typ: "JWT" }) + "." + b64url({ accountId, sim: true, pad }) + ".simulated";
+}
+
+/** The demo Call Companion customer: fictional Kantata project and a fake Slack webhook. */
+export function simCustomer(accountId) {
+  return {
+    key: accountId,
+    name: "Northwind Payments",
+    harnessAccountId: accountId,
+    kantataWorkspaceId: "48213907",
+    kantataUrl: "https://app.mavenlink.com/workspaces/48213907",
+    slackWebhook: "https://hooks.slack.com/services/TSIM00000/BSIM00000/simulatedwebhook",
+    modules: [],
+    answers: [],
+    milestones: [],
+    createdAt: "2026-11-01T00:00:00.000Z",
+  };
 }
 
 const esc = (s) => String(s).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
@@ -96,10 +113,24 @@ export function renderHarnessPage({ accountId, arcUrl }) {
 <script>try { localStorage.setItem("ha_last_scan_v1", ${JSON.stringify(JSON.stringify(simAdvisorScan()))}); } catch (e) {}</script>
 <script src="/dev/chrome-shim.js"></script>
 <script>window.__chromeShim.enter("background");</script>
+<script src="/arc/arc-notify.js"></script>
 <script src="/background.js"></script>
 <script>window.__chromeShim.enter("content");</script>
 ${scripts}
-<script>window.__chromeShim.ready();</script>
+<script>
+  // A demo Call Companion customer for this account, and the simulator's Kantata and Slack
+  // stand-ins: the delivery-tracker Send goes to /__sim/*, never to the real services.
+  (async () => {
+    const s = await chrome.storage.local.get(["haCompanion"]);
+    const store = s.haCompanion || { v: 2, customers: {}, config: { global: {} } };
+    store.customers = store.customers || {};
+    store.config = store.config || { global: {} };
+    store.config.global = Object.assign({ kantataToken: "sim-kantata-token" }, store.config.global);
+    if (!store.customers[${JSON.stringify(accountId)}]) store.customers[${JSON.stringify(accountId)}] = ${JSON.stringify(simCustomer(accountId))};
+    await chrome.storage.local.set({ haCompanion: store, arcNotifyEndpoints: { kantata: location.origin + "/__sim/kantata/api/v1", slack: location.origin + "/__sim/slack" } });
+  })();
+  window.__chromeShim.ready();
+</script>
 </body>
 </html>`;
 }

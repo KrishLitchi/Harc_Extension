@@ -32,7 +32,9 @@
   "host_permissions": [
     "https://*.harness.io/*",
     "http://localhost/*",
-    "http://127.0.0.1/*"
+    "http://127.0.0.1/*",
+    "https://api.mavenlink.com/*",
+    "https://hooks.slack.com/*"
   ],
   "optional_host_permissions": [
     "https://*/*"
@@ -67,6 +69,7 @@
         "arc/advisor-rubric.js",
         "arc/advisor-audit.js",
         "arc/arc-ui-sync.js",
+        "arc/arc-tracker.js",
         "arc/arc-content.js"
       ],
       "run_at": "document_idle"

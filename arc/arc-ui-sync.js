@@ -106,7 +106,8 @@
 
   NS.uiSync = {
     cards(state, H, kit) {
-      return [updateArcCard(state, H, kit), auditCard(state, H, kit)];
+      const tracker = NS.tracker ? NS.tracker.card(state, H, kit) : null;
+      return [updateArcCard(state, H, kit), tracker, auditCard(state, H, kit)];
     },
   };
 })();

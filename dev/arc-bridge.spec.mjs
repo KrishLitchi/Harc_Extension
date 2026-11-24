@@ -490,3 +490,157 @@ describe("simulated account", () => {
     expect(err?.message).toContain("core_streamingDestination_view");
   });
 });
+
+// ------------------------------------------------------------------ arc-notify.js
+
+describe("arc-notify Kantata and Slack send", () => {
+  const HOOK = "https://hooks.slack.com/services/TSIM00000/BSIM00000/simulatedwebhook";
+  const customer = { name: "Northwind Payments", harnessAccountId: ACCOUNT, kantataWorkspaceId: "48213907", slackWebhook: HOOK };
+
+  function storage(values) {
+    return { get: async (keys) => Object.fromEntries(keys.filter((k) => k in values).map((k) => [k, values[k]])) };
+  }
+  function companion(cust = customer, token = "tok-123") {
+    return { v: 2, customers: { northwind: cust }, config: { global: { kantataToken: token } } };
+  }
+  function fetchSpy() {
+    return vi.fn(async () => ({ ok: true, status: 200, text: async () => "ok" }));
+  }
+  beforeEach(() => {
+    delete globalThis.ArcNotify;
+    load("arc/arc-notify.js");
+  });
+
+  // @req delivery-tracker:6.2
+  it("describes the targets by Harness account id without exposing the token", async () => {
+    const info = await globalThis.ArcNotify.describe(storage({ haCompanion: companion() }), ACCOUNT);
+    expect(info).toMatchObject({ customer: "Northwind Payments", kantata: true, workspaceId: "48213907", slack: true, simulated: false });
+    expect(JSON.stringify(info)).not.toContain("tok-123");
+  });
+
+  // @req delivery-tracker:6.3
+  it("marks each story completed at 100%, posts to the project, then posts to Slack", async () => {
+    const fetch = fetchSpy();
+    const res = await globalThis.ArcNotify.send(
+      { accountId: ACCOUNT, stories: [{ storyId: "70001", title: "RBAC" }, { storyId: "bad id" }], kantataPost: "Done", slackText: "Hey team" },
+      { storage: storage({ haCompanion: companion() }), fetch },
+    );
+    expect(res.ok).toBe(true);
+    expect(res.results.map((r) => r.id)).toEqual(["story:70001", "post", "slack"]);
+    const [storyUrl, storyInit] = fetch.mock.calls[0];
+    expect(storyUrl).toBe("https://api.mavenlink.com/api/v1/stories/70001.json");
+    expect(storyInit).toMatchObject({ method: "PUT", credentials: "omit" });
+    expect(storyInit.headers.Authorization).toBe("Bearer tok-123");
+    expect(JSON.parse(storyInit.body)).toEqual({ story: { state: "completed", percentage_complete: 100 } });
+    expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ posts: [{ workspace_id: "48213907", message: "Done" }] });
+    expect(fetch.mock.calls[2][0]).toBe(HOOK);
+    expect(JSON.parse(fetch.mock.calls[2][1].body)).toEqual({ text: "Hey team" });
+  });
+
+  // @req delivery-tracker:6.3
+  it("skips the Kantata steps without a token and the Slack step without a valid webhook", async () => {
+    const fetch = fetchSpy();
+    const res = await globalThis.ArcNotify.send(
+      { accountId: ACCOUNT, stories: [{ storyId: "70001" }], kantataPost: "Done", slackText: "Hey" },
+      { storage: storage({ haCompanion: companion({ ...customer, slackWebhook: "https://evil.example/hook" }, "") }), fetch },
+    );
+    expect(fetch).not.toHaveBeenCalled();
+    expect(res.ok).toBe(false);
+    expect(res.results.every((r) => r.skipped)).toBe(true);
+    expect(res.results[0].error).toBe("No Kantata token in Call Companion setup");
+    expect(res.results[2].error).toBe("The Slack webhook does not look like hooks.slack.com");
+  });
+
+  // @req delivery-tracker:6.2
+  it("honours a simulator endpoint override only on localhost", async () => {
+    const fetch = fetchSpy();
+    const local = { kantata: "http://localhost:4600/__sim/kantata/api/v1", slack: "http://localhost:4600/__sim/slack" };
+    await globalThis.ArcNotify.send({ accountId: ACCOUNT, storyIds: ["7"], slackText: "Hi" }, { storage: storage({ haCompanion: companion(), arcNotifyEndpoints: local }), fetch });
+    expect(fetch.mock.calls.map((c) => c[0])).toEqual([
+      "http://localhost:4600/__sim/kantata/api/v1/stories/7.json",
+      "http://localhost:4600/__sim/slack/services/TSIM00000/BSIM00000/simulatedwebhook",
+    ]);
+    fetch.mockClear();
+    const remote = { kantata: "https://attacker.example/api", slack: "https://attacker.example/slack" };
+    await globalThis.ArcNotify.send({ accountId: ACCOUNT, storyIds: ["7"], slackText: "Hi" }, { storage: storage({ haCompanion: companion(), arcNotifyEndpoints: remote }), fetch });
+    expect(fetch.mock.calls.map((c) => c[0])).toEqual(["https://api.mavenlink.com/api/v1/stories/7.json", HOOK]);
+  });
+});
+
+// ------------------------------------------------------------------ arc-tracker.js
+
+describe("arc-tracker card", () => {
+  const PROPOSAL = {
+    id: "tracker:platform:r1:Status",
+    sectionId: "platform",
+    sectionTitle: "Platform",
+    rowId: "r1",
+    rowLabel: "RBAC user groups",
+    column: "Status",
+    from: "In Progress",
+    to: "Complete",
+    evidence: "2 user groups, 1 role binding",
+    completes: true,
+    kantataStoryId: "70002",
+  };
+  const NOTIFY = {
+    customerName: "Northwind Payments",
+    slackText: "RBAC is done in account " + ACCOUNT,
+    kantataPost: "RBAC → Complete",
+    completedStories: [{ storyId: "70002", title: "RBAC user groups" }],
+    items: [],
+  };
+
+  function trackerCtx() {
+    delete globalThis.ArcBridge;
+    load("arc/arc-tracker.js");
+    const arc = vi.fn(async (method) =>
+      method === "GET" ? { proposals: [PROPOSAL] } : { applied: [PROPOSAL], skipped: [], proposals: [], notify: NOTIFY },
+    );
+    const bg = vi.fn(async (m) =>
+      m.type === "arc-notify-targets"
+        ? { customer: "Northwind Payments", kantata: true, workspaceId: "48213907", slack: true, simulated: true }
+        : { ok: true, results: [{ id: "story:70002", label: "Mark story completed", ok: true }], at: "2026-11-24T10:00:00.000Z" },
+    );
+    const ctx = { state: { engagement: { id: ENGAGEMENT }, account: { id: ACCOUNT }, busy: null, log: [] }, arc, bg, render: vi.fn(), toast: vi.fn() };
+    return { T: globalThis.ArcBridge.tracker, ctx, arc, bg };
+  }
+
+  // @req delivery-tracker:6.1
+  it("loads the proposals all selected, applies them and keeps the notify draft with its targets", async () => {
+    const { T, ctx, arc, bg } = trackerCtx();
+    await T.load(ctx);
+    expect([...ctx.state.tracker.selected]).toEqual([PROPOSAL.id]);
+    const H = T.handlers(ctx);
+    await H.onTrApply();
+    expect(arc).toHaveBeenLastCalledWith("POST", "/api/bridge/v1/sync/" + ENGAGEMENT + "/tracker", { proposalIds: [PROPOSAL.id] });
+    expect(ctx.state.tracker.notify).toMatchObject({ slackText: NOTIFY.slackText, stories: NOTIFY.completedStories });
+    expect(bg).toHaveBeenCalledWith({ type: "arc-notify-targets", accountId: ACCOUNT });
+    expect(ctx.state.tracker.targets.kantata).toBe(true);
+    expect(bg.mock.calls.some((c) => c[0].type === "arc-notify-send")).toBe(false);
+  });
+
+  // @req delivery-tracker:6.2
+  it("sends the edited draft only when Send is pressed, and logs each outcome", async () => {
+    const { T, ctx, bg } = trackerCtx();
+    await T.load(ctx);
+    const H = T.handlers(ctx);
+    await H.onTrApply();
+    H.onTrEdit("slackText", "Edited message");
+    await H.onTrSend();
+    const send = bg.mock.calls.find((c) => c[0].type === "arc-notify-send")[0];
+    expect(send).toMatchObject({ accountId: ACCOUNT, slackText: "Edited message", kantataPost: NOTIFY.kantataPost, stories: NOTIFY.completedStories });
+    expect(ctx.state.tracker.sent.ok).toBe(true);
+    expect(ctx.state.log[0]).toMatchObject({ outcome: "created", title: "Mark story completed" });
+  });
+
+  // @req delivery-tracker:6.1
+  it("does not apply when nothing is selected", async () => {
+    const { T, ctx, arc } = trackerCtx();
+    await T.load(ctx);
+    const H = T.handlers(ctx);
+    H.onTrAll(false);
+    await H.onTrApply();
+    expect(arc).toHaveBeenCalledTimes(1);
+  });
+});
