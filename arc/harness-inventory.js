@@ -266,7 +266,8 @@
       accountAndOrgs,
       (s) =>
         S.call("POST", "/ng/api/delegate-groups/listV2", { query: scopeQuery(s), body: { filterType: "Delegate" } }).then(
-          (res) => ({ items: S.contentOf(res) }),
+          // Harness answers this one as { resource: { delegateGroupDetails: [...] } }.
+          (res) => ({ items: (res && res.resource && res.resource.delegateGroupDetails) || S.contentOf(res) }),
         ),
       (row, s) => ({
         scope: s,
@@ -342,7 +343,7 @@
         }),
       (t, s) => {
         if (!sameScope(scopeOf(t, {}), s)) return null;
-        return { scope: s, identifier: t.identifier, name: t.name, versionLabel: t.versionLabel, entityType: t.templateEntityType };
+        return { scope: s, identifier: t.identifier, name: t.name, versionLabel: t.versionLabel, entityType: t.templateEntityType, storeType: t.storeType || null };
       },
     );
   }
@@ -379,7 +380,17 @@
         type: p.type || null,
         action: p.action || null,
         enabled: p.enabled !== false,
+        // Only when the row carries its policies; null tells Arc the count is unknown (4.6).
+        policyCount: Array.isArray(p.policies) ? p.policies.length : null,
       }),
+    );
+  }
+
+  // Audit streaming has no snapshot field of its own: the read only proves the session can see
+  // it, so a 403 lands in `errors` and Arc reports that area as manual (Requirement 4.8).
+  async function collectAuditStreaming(S, snap) {
+    await S.call("GET", "/audit/api/streaming-destinations", { query: { pageIndex: 0, pageSize: 10 } }).catch((e) =>
+      recordError(snap, "auditStreaming", e),
     );
   }
 
@@ -439,6 +450,7 @@
     await collectDelivery(S, snap, scopeList);
     step("Governance (OPA policies, freeze windows)");
     await collectGovernance(S, snap, scopeList);
+    await collectAuditStreaming(S, snap);
     snap.capturedAt = new Date().toISOString();
     return snap;
   }

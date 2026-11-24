@@ -122,7 +122,8 @@ async function arcFetch(method, path, body) {
     }
     if (!res.ok) {
       const msg = data && typeof data === "object" ? data.statusMessage || data.message : null;
-      return { ok: false, status: res.status, error: msg || "Arc returned HTTP " + res.status };
+      // Keep the JSON body: the in-page panel branches on it (e.g. 409 linked-elsewhere on link).
+      return { ok: false, status: res.status, error: msg || "Arc returned HTTP " + res.status, data: data && typeof data === "object" ? data : null };
     }
     return { ok: true, status: res.status, data };
   } catch (e) {

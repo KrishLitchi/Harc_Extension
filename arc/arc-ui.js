@@ -65,7 +65,7 @@
 .it-src{font-size:11.5px;color:#5b6677;margin-top:2px}
 .chip{font:700 10px/1 inherit;font-family:inherit;text-transform:uppercase;letter-spacing:.4px;border-radius:999px;padding:4px 7px;white-space:nowrap;flex:0 0 auto}
 .s-done{background:#e6f6ed;color:#0f8a48}.s-drift{background:#fff4e0;color:#b45309}.s-missing{background:#e8f0ff;color:#0052cc}.s-manual{background:#f0ebff;color:#6d4bd8}.s-needs-answer{background:#eef1f5;color:#475569}
-.sev-high{background:#fdecee;color:#c0182d}.sev-medium{background:#fff4e0;color:#b45309}.sev-low{background:#eef1f5;color:#475569}
+.sev-critical{background:#c0182d;color:#fff}.sev-high{background:#fdecee;color:#c0182d}.sev-medium{background:#fff4e0;color:#b45309}.sev-low{background:#eef1f5;color:#475569}
 .det{margin-top:9px;display:grid;gap:8px}
 .kv{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .box{border:1px solid #e6ebf2;border-radius:9px;padding:8px 9px;background:#fbfcfe;min-width:0}
@@ -78,6 +78,9 @@
 .bp.no{border-color:#d1293d;background:#fff1f2}
 .hint{font-size:11.5px;color:#475569}
 .acts{display:flex;gap:6px;flex-wrap:wrap}
+.banner{border:1px solid #c0182d;background:#fff1f2;color:#7f1020;border-radius:12px;padding:10px 12px;margin-bottom:12px;display:grid;gap:4px}
+.banner b{font-size:12.5px}
+.recipe-note{border-left:3px solid #6d4bd8;background:#f6f3ff;padding:6px 8px;border-radius:0 8px 8px 0;font-size:11.5px}
 .flag{border:1px solid #f6cdd2;background:#fff;border-radius:12px;padding:10px 12px;margin-bottom:8px}
 .flag-t{font-weight:700}
 .empty{text-align:center;padding:26px 10px;color:#5b6677}
@@ -282,7 +285,7 @@ textarea.out{width:100%;min-height:260px;border:1px solid #cfd8e6;border-radius:
     function viewLink(state) {
       const q = (state.search || "").toLowerCase();
       const list = (state.engagements || []).filter(
-        (e) => !q || (e.name + " " + (e.customer || "") + " " + (e.id || "")).toLowerCase().includes(q),
+        (e) => !q || (e.name + " " + (e.customerName || "") + " " + (e.id || "")).toLowerCase().includes(q),
       );
       const input = h("input", {
         class: "input",
@@ -305,7 +308,7 @@ textarea.out{width:100%;min-height:260px;border:1px solid #cfd8e6;border-radius:
                 h(
                   "div",
                   { class: "eng", onclick: () => H.onLink(e.id) },
-                  ring(Math.round((e.discoveryProgress || 0) * 100), 40, false),
+                  ring(e.lastSync ? e.lastSync.percentComplete : 0, 40, false),
                   h(
                     "div",
                     { style: "flex:1;min-width:0" },
@@ -313,9 +316,9 @@ textarea.out{width:100%;min-height:260px;border:1px solid #cfd8e6;border-radius:
                     h("div", {
                       class: "small muted",
                       text:
-                        Math.round((e.discoveryProgress || 0) * 100) +
-                        "% of discovery answered" +
-                        (e.status ? " · " + e.status : "") +
+                        (e.customerName || "") +
+                        (e.lastSync ? " · " + e.lastSync.percentComplete + "% in place" : " · not synced yet") +
+                        (e.stage ? " · " + e.stage : "") +
                         (e.linkedAccountId ? " · linked to " + e.linkedAccountId : ""),
                     }),
                   ),
@@ -343,12 +346,26 @@ textarea.out{width:100%;min-height:260px;border:1px solid #cfd8e6;border-radius:
       );
     }
 
+    // account-sync 4.1: a wrong-account report disables every apply control.
+    const blockingFlag = (state) => (NS.apply && state.report ? NS.apply.blockingFlag(state.report) : null);
+
+    function wrongAccountBanner(flag) {
+      return h(
+        "div",
+        { class: "banner", role: "alert" },
+        h("b", { text: "Apply is disabled: " + (flag.title || "this is not the linked Harness account") }),
+        flag.detail ? h("div", { text: flag.detail }) : null,
+        flag.recommendation ? h("div", { class: "small", text: flag.recommendation }) : null,
+      );
+    }
+
     function summaryCard(state) {
       const r = state.report;
       const s = r.summary;
+      const locked = blockingFlag(state) !== null;
       const cnt = (cls, n, label, filter) =>
         h("div", { class: "cnt " + cls, onclick: () => H.onFilter(filter), title: "Show " + label.toLowerCase() }, h("b", { text: n }), h("span", { text: label }));
-      const applyable = (r.items || []).filter((i) => i.applyable && i.status === "missing").length;
+      const applyable = locked ? 0 : (r.items || []).filter((i) => i.applyable && i.status === "missing").length;
       return h(
         "div",
         { class: "card" },
@@ -443,7 +460,7 @@ textarea.out{width:100%;min-height:260px;border:1px solid #cfd8e6;border-radius:
           h(
             "div",
             { class: "acts" },
-            item.applyable && item.status === "missing"
+            item.applyable && item.status === "missing" && blockingFlag(state) === null
               ? h("button", { class: "btn pri sm", disabled: state.busy, onclick: () => H.onApply([item]), text: "⚡ Do it in Harness" })
               : null,
             h("button", { class: "btn sm", disabled: state.busy, onclick: () => H.onAdvise({ kind: "item", item }), text: "Why? (Arc AI)" }),
@@ -498,18 +515,34 @@ textarea.out{width:100%;min-height:260px;border:1px solid #cfd8e6;border-radius:
       );
     }
 
+    const resourceRow = (u, note) =>
+      h("div", { class: "row", style: "padding:5px 0;border-top:1px solid #eef2f7" }, h("span", { class: "chip s-needs-answer", text: u.kind }), h("span", { style: "flex:1", text: u.name || u.identifier }), h("span", { class: "small muted", text: note }));
+
+    // account-sync 2.5: report.pendingAnswer rows wait on an unanswered Arc question, so they are not "not in Arc".
     function unplannedView(state) {
       const un = state.report.unplanned || [];
-      if (!un.length) return [h("div", { class: "card empty", text: "Everything in the account is accounted for in Arc." })];
+      const pending = state.report.pendingAnswer || [];
+      if (!un.length && !pending.length) return [h("div", { class: "card empty", text: "Everything in the account is accounted for in Arc." })];
       return [
-        h(
-          "div",
-          { class: "card" },
-          h("div", { class: "h2", text: "In the account but not in Arc" }),
-          h("p", { class: "small muted", text: "Either Arc's answers are out of date, or these were created outside the plan. Capture them in Arc or clean them up." }),
-          un.map((u) => h("div", { class: "row", style: "padding:5px 0;border-top:1px solid #eef2f7" }, h("span", { class: "chip s-needs-answer", text: u.kind }), h("span", { style: "flex:1", text: u.name || u.identifier }), h("span", { class: "small muted", text: u.scopeLabel || "" }))),
-        ),
-      ];
+        un.length
+          ? h(
+              "div",
+              { class: "card" },
+              h("div", { class: "h2", text: "In the account but not in Arc" }),
+              h("p", { class: "small muted", text: "Either Arc's answers are out of date, or these were created outside the plan. Capture them in Arc or clean them up." }),
+              un.map((u) => resourceRow(u, u.scopeLabel || "")),
+            )
+          : null,
+        pending.length
+          ? h(
+              "div",
+              { class: "card", "data-testid": "arc-pending-answer" },
+              h("div", { class: "h2", text: "Waiting on an Arc answer (" + pending.length + ")" }),
+              h("p", { class: "small muted", text: "Arc will plan these once the named discovery question is answered." }),
+              pending.map((u) => resourceRow(u, (u.scopeLabel ? u.scopeLabel + " · " : "") + "waits on " + u.questionId)),
+            )
+          : null,
+      ].filter(Boolean);
     }
 
     function logView(state) {
@@ -527,7 +560,8 @@ textarea.out{width:100%;min-height:260px;border:1px solid #cfd8e6;border-radius:
     }
 
     function viewReport(state) {
-      const kids = [summaryCard(state), tabs(state)];
+      const flag = blockingFlag(state);
+      const kids = [flag ? wrongAccountBanner(flag) : null, summaryCard(state), tabs(state)];
       if (state.filter === "flags") kids.push(...flagsView(state));
       else if (state.filter === "unplanned") kids.push(...unplannedView(state));
       else kids.push(...areasView(state));
@@ -621,6 +655,7 @@ textarea.out{width:100%;min-height:260px;border:1px solid #cfd8e6;border-radius:
             "div",
             { class: "box" },
             h("div", { class: "row" }, h("b", { style: "flex:1", text: e.title }), h("span", { class: "chip s-missing", text: e.req.label })),
+            e.req.description ? h("div", { class: "recipe-note", style: "margin-top:6px", text: e.req.description }) : null,
             h("div", { class: "mono", style: "margin:6px 0", text: e.req.method + " " + e.req.path + (Object.keys(e.req.query).length ? "?" + new URLSearchParams(e.req.query).toString() : "") }),
             h("pre", { text: typeof e.req.body === "string" ? e.req.body : JSON.stringify(e.req.body, null, 2) }),
           ),
@@ -628,6 +663,13 @@ textarea.out{width:100%;min-height:260px;border:1px solid #cfd8e6;border-radius:
         h("label", { class: "row small" }, ack, h("span", { text: "I reviewed these requests and the customer agreed to this design in Arc." })),
       ];
       return dialog("Confirm changes in Harness", nodes, [{ label: "Cancel", value: false }, go]);
+    }
+
+    function confirmText(title, message, okLabel) {
+      return dialog(title, [h("p", { text: message })], [
+        { label: "Cancel", value: false },
+        { label: okLabel || "OK", primary: true, value: true },
+      ]).then((v) => v === true);
     }
 
     function showText(title, text, extra) {
@@ -707,7 +749,7 @@ textarea.out{width:100%;min-height:260px;border:1px solid #cfd8e6;border-radius:
       host.remove();
     }
 
-    return { render, confirmApply, showText, statusDialog, adviceDialog, toast, destroy };
+    return { render, confirmApply, confirmText, showText, statusDialog, adviceDialog, toast, destroy };
   }
 
   NS.ui = { mount };

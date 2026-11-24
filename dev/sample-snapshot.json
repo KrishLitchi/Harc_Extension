@@ -1,0 +1,375 @@
+{
+  "schema": "arc-bridge/snapshot@1",
+  "capturedAt": "2026-11-24T10:13:17.699Z",
+  "source": {
+    "extensionVersion": "6.7.0",
+    "origin": "http://localhost:4600",
+    "surface": "chrome-extension"
+  },
+  "account": {
+    "id": "NWPAYDEMO01",
+    "name": "Northwind Payments",
+    "modules": [
+      "CD",
+      "CI"
+    ],
+    "authMechanism": "USER_PASSWORD",
+    "ssoProviders": [],
+    "twoFactorEnforced": false,
+    "userCount": 37
+  },
+  "orgs": [
+    {
+      "identifier": "default",
+      "name": "default",
+      "description": ""
+    },
+    {
+      "identifier": "Platform_Engineering",
+      "name": "Platform Engineering",
+      "description": ""
+    },
+    {
+      "identifier": "payments",
+      "name": "Payments",
+      "description": ""
+    }
+  ],
+  "projects": [
+    {
+      "orgIdentifier": "Platform_Engineering",
+      "identifier": "shared_services",
+      "name": "shared_services",
+      "modules": [
+        "CD",
+        "CI"
+      ]
+    },
+    {
+      "orgIdentifier": "payments",
+      "identifier": "checkout_api",
+      "name": "checkout_api",
+      "modules": [
+        "CD",
+        "CI"
+      ]
+    },
+    {
+      "orgIdentifier": "payments",
+      "identifier": "sandbox_tmp",
+      "name": "sandbox_tmp",
+      "modules": [
+        "CD"
+      ]
+    }
+  ],
+  "userGroups": [
+    {
+      "scope": {},
+      "identifier": "_account_all_users",
+      "name": "All Account Users",
+      "userCount": 3,
+      "ssoLinked": false,
+      "harnessManaged": true
+    },
+    {
+      "scope": {},
+      "identifier": "platform_admins",
+      "name": "platform_admins",
+      "userCount": 2,
+      "ssoLinked": false,
+      "harnessManaged": false
+    },
+    {
+      "scope": {},
+      "identifier": "payments_devs",
+      "name": "payments_devs",
+      "userCount": 3,
+      "ssoLinked": false,
+      "harnessManaged": false
+    }
+  ],
+  "roles": [
+    {
+      "scope": {},
+      "identifier": "_account_admin",
+      "name": "Account Admin",
+      "harnessManaged": true
+    },
+    {
+      "scope": {},
+      "identifier": "_account_viewer",
+      "name": "Account Viewer",
+      "harnessManaged": true
+    }
+  ],
+  "roleAssignments": [
+    {
+      "scope": {},
+      "identifier": "ra_platform_admins",
+      "roleIdentifier": "_account_admin",
+      "resourceGroupIdentifier": "_all_account_level_resources",
+      "principalType": "USER_GROUP",
+      "principalIdentifier": "platform_admins",
+      "principalScopeLevel": "account",
+      "managed": false,
+      "disabled": false
+    }
+  ],
+  "resourceGroups": [
+    {
+      "scope": {},
+      "identifier": "_all_account_level_resources",
+      "name": "All Account Level Resources",
+      "harnessManaged": true,
+      "includeAllResources": true
+    }
+  ],
+  "connectors": [
+    {
+      "scope": {},
+      "identifier": "harnessSecretManager",
+      "name": "Harness Built-in Secret Manager",
+      "type": "GcpKms",
+      "status": "SUCCESS",
+      "delegateSelectors": [],
+      "authType": null,
+      "apiAccessType": null,
+      "credentialType": null,
+      "executeOnDelegate": null
+    },
+    {
+      "scope": {},
+      "identifier": "github",
+      "name": "github",
+      "type": "Github",
+      "status": "SUCCESS",
+      "delegateSelectors": [],
+      "authType": "UsernameToken",
+      "apiAccessType": "Token",
+      "credentialType": null,
+      "executeOnDelegate": false
+    },
+    {
+      "scope": {},
+      "identifier": "old_dockerhub",
+      "name": "old_dockerhub",
+      "type": "DockerRegistry",
+      "status": "FAILURE",
+      "delegateSelectors": [],
+      "authType": "UsernamePassword",
+      "apiAccessType": null,
+      "credentialType": null,
+      "executeOnDelegate": null
+    },
+    {
+      "scope": {
+        "org": "payments",
+        "project": "checkout_api"
+      },
+      "identifier": "checkout_k8s",
+      "name": "checkout_k8s",
+      "type": "K8sCluster",
+      "status": "FAILURE",
+      "delegateSelectors": [
+        "nw-k8s-delegate"
+      ],
+      "authType": null,
+      "apiAccessType": null,
+      "credentialType": "InheritFromDelegate",
+      "executeOnDelegate": null
+    }
+  ],
+  "secrets": [
+    {
+      "scope": {},
+      "identifier": "github_pat",
+      "name": "github_pat",
+      "type": "SecretText",
+      "secretManager": "harnessSecretManager"
+    },
+    {
+      "scope": {
+        "org": "payments",
+        "project": "checkout_api"
+      },
+      "identifier": "db_password",
+      "name": "db_password",
+      "type": "SecretText",
+      "secretManager": "harnessSecretManager"
+    }
+  ],
+  "delegates": [
+    {
+      "scope": {},
+      "name": "nw-k8s-delegate",
+      "type": "KUBERNETES",
+      "connected": false,
+      "instances": 0,
+      "version": "25.09.86000",
+      "tags": [
+        "nw-k8s-delegate"
+      ]
+    }
+  ],
+  "environments": [
+    {
+      "scope": {
+        "org": "payments",
+        "project": "checkout_api"
+      },
+      "identifier": "dev",
+      "name": "dev",
+      "type": "PreProduction"
+    },
+    {
+      "scope": {
+        "org": "payments",
+        "project": "checkout_api"
+      },
+      "identifier": "qa",
+      "name": "qa",
+      "type": "PreProduction"
+    },
+    {
+      "scope": {
+        "org": "payments",
+        "project": "checkout_api"
+      },
+      "identifier": "staging",
+      "name": "staging",
+      "type": "PreProduction"
+    },
+    {
+      "scope": {
+        "org": "payments",
+        "project": "checkout_api"
+      },
+      "identifier": "production",
+      "name": "production",
+      "type": "PreProduction"
+    }
+  ],
+  "services": [
+    {
+      "scope": {
+        "org": "payments",
+        "project": "checkout_api"
+      },
+      "identifier": "checkout_service",
+      "name": "checkout_service"
+    }
+  ],
+  "pipelines": [
+    {
+      "scope": {
+        "org": "Platform_Engineering",
+        "project": "shared_services"
+      },
+      "identifier": "golden_ci",
+      "name": "golden_ci",
+      "storeType": "REMOTE",
+      "modules": [
+        "cd"
+      ],
+      "lastStatus": "Success"
+    },
+    {
+      "scope": {
+        "org": "Platform_Engineering",
+        "project": "shared_services"
+      },
+      "identifier": "infra_bootstrap",
+      "name": "infra_bootstrap",
+      "storeType": "INLINE",
+      "modules": [
+        "cd"
+      ],
+      "lastStatus": null
+    },
+    {
+      "scope": {
+        "org": "payments",
+        "project": "checkout_api"
+      },
+      "identifier": "build_and_deploy",
+      "name": "build_and_deploy",
+      "storeType": "REMOTE",
+      "modules": [
+        "cd"
+      ],
+      "lastStatus": "Success"
+    },
+    {
+      "scope": {
+        "org": "payments",
+        "project": "checkout_api"
+      },
+      "identifier": "hotfix_deploy",
+      "name": "hotfix_deploy",
+      "storeType": "INLINE",
+      "modules": [
+        "cd"
+      ],
+      "lastStatus": "Failed"
+    },
+    {
+      "scope": {
+        "org": "payments",
+        "project": "checkout_api"
+      },
+      "identifier": "db_migrate",
+      "name": "db_migrate",
+      "storeType": "INLINE",
+      "modules": [
+        "cd"
+      ],
+      "lastStatus": "Success"
+    }
+  ],
+  "templates": [
+    {
+      "scope": {},
+      "identifier": "k8s_rolling_deploy",
+      "name": "k8s_rolling_deploy",
+      "versionLabel": "v1",
+      "entityType": "Stage",
+      "storeType": "REMOTE"
+    },
+    {
+      "scope": {},
+      "identifier": "ci_build_push",
+      "name": "ci_build_push",
+      "versionLabel": "v2",
+      "entityType": "Stage",
+      "storeType": "REMOTE"
+    }
+  ],
+  "freezeWindows": [],
+  "policies": [
+    {
+      "scope": {},
+      "identifier": "require_approval",
+      "name": "require_approval"
+    }
+  ],
+  "policySets": [
+    {
+      "scope": {},
+      "identifier": "pipeline_guardrails",
+      "name": "pipeline_guardrails",
+      "type": "pipeline",
+      "action": "onrun",
+      "enabled": false,
+      "policyCount": null
+    }
+  ],
+  "errors": [
+    {
+      "area": "auditStreaming",
+      "status": 403,
+      "message": "Missing permission core_streamingDestination_view on Account"
+    }
+  ],
+  "truncated": {}
+}

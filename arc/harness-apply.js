@@ -51,7 +51,47 @@
       query: recipe.query || {},
       contentType: recipe.contentType || "application/json",
       body: recipe.body,
+      // Arc's human summary of the create (a freeze window carries its window + status), shown in the confirm.
+      description: typeof recipe.description === "string" && recipe.description.trim() ? recipe.description.trim() : null,
     };
+  }
+
+  // ------------------------------------------------------------ wrong-account guard (account-sync 4.1)
+  //
+  // When Arc says the open account is not the one the engagement is linked to, every recipe in the
+  // report targets the wrong customer. Arc strips the recipes and raises a critical rf-wrong-account
+  // flag; this module also refuses on its own, so a stale or hand-built report can never write.
+  const WRONG_ACCOUNT_FLAG = "rf-wrong-account";
+  let lock = null;
+
+  /** The red flag that forbids any apply for this report, or null. */
+  // Arc marks it twice: summary.blocked === "wrong-account" and a critical rf-wrong-account flag.
+  // Either one locks apply; a summary marker with no flag gets a stand-in so the banner has text.
+  function blockingFlag(report) {
+    const flags = (report && Array.isArray(report.redFlags) && report.redFlags) || [];
+    const flag = flags.find((f) => f && (f.id === WRONG_ACCOUNT_FLAG || f.severity === "critical")) || null;
+    if (flag) return flag;
+    const blocked = report && report.summary && report.summary.blocked;
+    if (blocked !== "wrong-account") return null;
+    return { id: WRONG_ACCOUNT_FLAG, severity: "critical", title: "This is not the linked Harness account", detail: "", recommendation: "" };
+  }
+
+  /** Arm (or clear) the guard from the latest reconcile report. Returns the blocking flag. */
+  function guard(report) {
+    lock = blockingFlag(report);
+    return lock;
+  }
+
+  // ------------------------------------------------------------ link conflict (account-sync 5.5)
+
+  /** For a 409 {code:'linked-elsewhere', linkedAccountId} from POST .../link, the other account id; else null. */
+  function linkConflict(err) {
+    if (!err || err.status !== 409) return null;
+    const data = err.data && typeof err.data === "object" ? err.data : {};
+    const inner = data.data && typeof data.data === "object" ? data.data : {};
+    const code = data.code || inner.code || err.code;
+    if (code !== "linked-elsewhere") return null;
+    return String(data.linkedAccountId || inner.linkedAccountId || "another account");
   }
 
   // A 400/409 that says the thing already exists is a success for reconciliation purposes.
@@ -61,6 +101,9 @@
   }
 
   async function execute(recipe) {
+    if (lock) {
+      return { ok: false, outcome: "failed", status: 0, ms: 0, error: "Blocked: " + (lock.title || "this is not the linked Harness account") };
+    }
     const problems = validate(recipe);
     if (problems.length) {
       const e = new Error(problems.join("; "));
@@ -113,5 +156,5 @@
     return out;
   }
 
-  NS.apply = { validate, describe, execute, order, allowlist: Object.assign({}, ALLOWED) };
+  NS.apply = { validate, describe, execute, order, blockingFlag, guard, linkConflict, allowlist: Object.assign({}, ALLOWED) };
 })();

@@ -156,22 +156,21 @@ function arcOrigin(input) {
 
 const isLocalArc = (origin) => /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
 
+// Called straight from the Save / Test click handlers: the permission request must be the first
+// async step so Chrome still sees the user gesture.
 async function saveArc() {
   const origin = arcOrigin($("arc-url").value);
   if (!origin) {
     arcStatus("Enter a valid URL, e.g. http://localhost:3000", false);
     return false;
   }
-  if (!isLocalArc(origin)) {
-    if (!origin.startsWith("https://")) {
-      arcStatus("A remote Arc must use https.", false);
-      return false;
-    }
-    const granted = await chrome.permissions.request({ origins: [origin + "/*"] });
-    if (!granted) {
-      arcStatus("Permission for " + origin + " was not granted.", false);
-      return false;
-    }
+  if (!isLocalArc(origin) && !origin.startsWith("https://")) {
+    arcStatus("A remote Arc must use https.", false);
+    return false;
+  }
+  if (!(await ArcOrigin.request(chrome.permissions, origin))) {
+    arcStatus("Permission for " + origin + " was not granted.", false);
+    return false;
   }
   await chrome.storage.local.set({ arcUrl: origin, arcToken: $("arc-token").value.trim() });
   $("arc-url").value = origin;
@@ -200,7 +199,11 @@ $("arc-test").addEventListener("click", async () => {
   }
 });
 
-chrome.storage.local.get(["arcUrl", "arcToken"]).then(({ arcUrl, arcToken }) => {
+chrome.storage.local.get(["arcUrl", "arcToken"]).then(async ({ arcUrl, arcToken }) => {
   $("arc-url").value = arcUrl || ARC_DEFAULT;
   $("arc-token").value = arcToken || "";
+  // A remote Arc whose access was never granted (or was removed): say how to fix it.
+  if (arcUrl && !(await ArcOrigin.has(chrome.permissions, arcUrl))) {
+    arcStatus("Chrome has no access to " + ArcOrigin.normalize(arcUrl) + " yet — click Save to grant it.", false);
+  }
 });

@@ -38,6 +38,7 @@
     if (!res.ok) {
       const e = new Error(res.error || "Arc returned HTTP " + res.status);
       e.status = res.status;
+      e.data = res.data || null;
       throw e;
     }
     return res.data;
@@ -159,14 +160,33 @@
     }
   }
 
+  function postLink(id, relink) {
+    const body = { accountId: state.account.id, accountName: state.account.name, origin: location.origin };
+    if (relink) body.relink = true;
+    return arc("POST", "/api/bridge/v1/engagements/" + encodeURIComponent(id) + "/link", body);
+  }
+
+  // A 409 linked-elsewhere means the engagement already belongs to another Harness account: relink
+  // only after the engineer confirms, never silently (account-sync 5.5).
   async function link(id) {
     const e = state.engagements.find((x) => x.id === id) || { id, name: id };
     try {
-      await arc("POST", "/api/bridge/v1/engagements/" + encodeURIComponent(id) + "/link", {
-        accountId: state.account.id,
-        accountName: state.account.name,
-        origin: location.origin,
-      });
+      try {
+        await postLink(id, false);
+      } catch (err) {
+        const other = NS.apply.linkConflict(err);
+        if (other === null) throw err;
+        const ok = await ui.confirmText(
+          "Engagement already linked",
+          "This engagement is linked to " + other + ". Relink to " + state.account.id + "?",
+          "Relink to " + state.account.id,
+        );
+        if (!ok) {
+          ui.toast("Kept the link to " + other);
+          return;
+        }
+        await postLink(id, true);
+      }
       state.engagement = e;
       ui.toast("Linked to " + e.name);
       await scan();
@@ -195,6 +215,7 @@
       state.account.name = snap.account.name || state.account.name;
       const res = await arc("POST", "/api/bridge/v1/reconcile", { engagementId: state.engagement.id, snapshot: snap });
       state.report = res.report;
+      NS.apply.guard(state.report);
       state.phase = "report";
       if (!state.report.items.some((i) => i.status !== "done")) state.filter = "all";
       updatePill();
@@ -218,6 +239,12 @@
   // ---------------------------------------------------------------- apply
 
   async function applyItems(items) {
+    // Wrong account (account-sync 4.1): nothing is applied, whatever the items say.
+    const blocking = NS.apply.guard(state.report);
+    if (blocking) {
+      ui.toast("Apply is disabled: " + (blocking.title || "this is not the linked Harness account"), true);
+      return;
+    }
     const ordered = NS.apply.order(items.filter((i) => i.applyable && i.recipe));
     const entries = [];
     const blocked = [];
@@ -364,6 +391,7 @@
   function resetForAccount() {
     state.engagement = null;
     state.report = null;
+    NS.apply.guard(null);
     state.phase = "connecting";
     state.log = [];
     state.expanded.clear();

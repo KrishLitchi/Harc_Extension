@@ -140,15 +140,39 @@ async function showArcStatus() {
   }
 }
 
+// The configured Arc origin, read when the popup opens so the click handler can ask Chrome for
+// host access synchronously (permissions.request needs the user gesture).
+let arcOriginCfg = null;
+
+async function loadArcOrigin() {
+  try {
+    const cfg = await chrome.runtime.sendMessage({ type: 'arc-config' });
+    arcOriginCfg = cfg && cfg.url ? ArcOrigin.normalize(cfg.url) : null;
+  } catch (e) {
+    arcOriginCfg = null;
+  }
+  if (arcOriginCfg && !(await ArcOrigin.has(chrome.permissions, arcOriginCfg))) {
+    setArcLabel('Grant access to Arc and open Arc Sync');
+  }
+}
+
 function initArc(tab) {
   const btn = $('arcrun');
   const acct = tab && tab.url && parseAccount(tab.url) ? accountId(tab.url) : null;
   if (!acct) btn.disabled = true;
   btn.addEventListener('click', async () => {
     if (!tab || !tab.id) return;
+    // First thing in the gesture: a remote https Arc needs its optional host permission.
+    const access = arcOriginCfg ? ArcOrigin.request(chrome.permissions, arcOriginCfg) : Promise.resolve(true);
     btn.disabled = true;
     setArcLabel('Opening…');
     try {
+      if (!(await access)) {
+        showError('Chrome did not grant access to ' + arcOriginCfg + ' — Arc Sync cannot reach Arc.');
+        btn.disabled = false;
+        setArcLabel('Grant access to Arc and open Arc Sync');
+        return;
+      }
       const res = await chrome.runtime.sendMessage({ type: 'arc-run', tabId: tab.id, url: tab.url });
       if (res && res.ok) {
         window.close();
@@ -167,6 +191,7 @@ function initArc(tab) {
     setArcLabel('Open Arc Sync on this tab');
   });
   if (acct) showLastSync(acct);
+  loadArcOrigin();
   showArcStatus();
 }
 
