@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  :root{
+    --brand:#0063F7;--brand-2:#0A48C4;--ink:#0A0A0A;--ink-2:#5A5F6B;--ink-3:#9CA3AF;
+    --line:#F0F1F4;--bg:#fff;--inset:#F5F7FA;--inset-line:#EDEFF3;--good:#30A46C;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{--ink:#EAF0F7;--ink-2:#A6B2C2;--ink-3:#6B7A90;--line:#1B2431;--bg:#0F151E;--inset:#161E29;--inset-line:#232E3D;--good:#4CC38A;}
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{width:320px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+  .top{display:flex;align-items:center;gap:11px;padding:16px 18px;border-bottom:1px solid var(--line)}
+  .lg{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,var(--brand),var(--brand-2));display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(2,99,247,.35);flex-shrink:0}
+  .lg svg{width:19px;height:19px;fill:#fff;display:block}
+  .top b{font-size:14px;font-weight:800;letter-spacing:-0.01em;display:block;line-height:1.2}
+  .top span{font-size:11px;color:var(--ink-3);font-weight:600}
+  .bd{padding:16px 18px 18px}
+  .bd p{font-size:12.5px;line-height:1.5;color:var(--ink-2);margin-bottom:14px}
+  .acct{display:flex;align-items:center;gap:8px;background:var(--inset);border:1px solid var(--inset-line);border-radius:9px;padding:9px 11px;margin-bottom:13px}
+  .acct .g{width:7px;height:7px;border-radius:50%;background:var(--good);box-shadow:0 0 0 3px rgba(48,163,108,.16);flex-shrink:0}
+  .acct .g.off{background:var(--ink-3);box-shadow:0 0 0 3px rgba(156,163,175,.16)}
+  .acct .t{font-size:11.5px;font-weight:600;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .acct .t b{color:var(--ink);font-family:ui-monospace,Menlo,monospace;font-weight:600}
+  .run{width:100%;background:var(--brand);color:#fff;border:none;border-radius:10px;padding:11px;font:inherit;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;box-shadow:0 3px 10px -2px rgba(2,99,247,.5);transition:filter .12s}
+  .run:hover:not(:disabled){filter:brightness(1.05)}
+  .run:disabled{opacity:.55;cursor:not-allowed;box-shadow:none}
+  .run svg{width:14px;height:14px;fill:#fff;display:block}
+  .hint{font-size:11px;color:var(--ink-3);text-align:center;margin-top:10px;line-height:1.4}
+  .lk{display:flex;gap:16px;justify-content:center;margin-top:14px;padding-top:13px;border-top:1px solid var(--line)}
+  .lk a{font-size:11.5px;color:var(--brand);text-decoration:none;font-weight:600;cursor:pointer}
+  .lk a:hover{text-decoration:underline}
+  .err{font-size:11.5px;color:#B4232A;background:rgba(220,38,38,.08);border:1px solid rgba(220,38,38,.2);border-radius:8px;padding:9px 11px;margin-bottom:12px;line-height:1.45;display:none}
+  .err.show{display:block}
+</style>
+</head>
+<body>
+  <div class="top">
+    <div class="lg"><svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M25.5881 9.16688L18.6175 2.1041C17.792 1.31436 16.8087 0.712999 15.734 0.340579C13.3524 -0.461813 10.9823 0.16451 9.06282 2.1041L2.07508 9.16688C1.29469 10.0023 0.70044 10.9973 0.332428 12.0849C-0.463318 14.495 0.155596 16.8935 2.07508 18.8331L9.05427 25.8959C9.87845 26.6859 10.8609 27.2874 11.9349 27.6594C12.5856 27.882 13.2674 27.997 13.9542 28C15.6284 28 17.2313 27.2842 18.6061 25.8959L25.5824 18.8331C26.3638 17.998 26.9591 17.0029 27.3279 15.9151C28.1208 13.505 27.5019 11.1094 25.5824 9.16688H25.5881ZM14.3678 4.15338C14.895 4.32444 15.3809 4.60568 15.7939 4.97887L17.856 7.06854L13.8344 11.1353L9.81294 7.06565L11.8864 4.96443C12.4426 4.40449 13.2269 3.80991 14.3735 4.15049L14.3678 4.15338ZM4.10581 13.453C4.27537 12.9191 4.5543 12.4274 4.92437 12.0099L6.98647 9.92309L11.008 13.9928L6.98362 18.0625L4.91011 15.9612C4.35394 15.4013 3.76926 14.6076 4.10296 13.4473L4.10581 13.453ZM13.2954 23.8379C12.7675 23.6684 12.2814 23.387 11.8693 23.0125L9.81294 20.9488L13.8344 16.8762L17.856 20.9459L15.7825 23.0471C15.2263 23.607 14.4448 24.2016 13.2954 23.861V23.8379ZM23.5631 14.5585C23.3936 15.0918 23.1157 15.5834 22.7474 16.0016L20.6853 18.0625L16.6638 13.9928L20.6853 9.92309L22.7588 12.0214C23.315 12.5814 23.8996 13.3751 23.5659 14.5354" fill="#fff"/></svg></div>
+    <div><b>Harness Advisor</b><span id="ver">v0.0.0</span></div>
+  </div>
+  <div class="bd">
+    <p>Audit this Harness account for reliability, security, consolidation and cost opportunities — runs entirely in your logged-in tab.</p>
+    <div class="err" id="err"></div>
+    <div class="acct" id="acct" style="display:none"><span class="g" id="dot"></span><span class="t" id="acctt"></span></div>
+    <button class="run" id="run"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8V4z"/></svg> <span id="runlbl">Run audit on this tab</span></button>
+    <div class="hint">Uses your current Harness session · nothing leaves your browser</div>
+    <div class="lk"><a id="docs">Docs</a><a id="opts">Settings</a><a id="whatsnew">What's new</a></div>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>
