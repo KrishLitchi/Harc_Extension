@@ -68,3 +68,203 @@ chrome.runtime.onInstalled.addListener((details) => {
     chrome.storage.local.set({ ha_installed_at: Date.now() });
   }
 });
+
+// ============================================================================ Arc Bridge
+//
+// The in-page Arc Sync panel (arc/*.js, ISOLATED world) never talks to Arc directly: page
+// CSP, CORS and Chrome's Private Network Access rules would block a harness.io page from
+// calling localhost. Instead it messages this service worker, which holds host permission
+// for the Arc origin and proxies ONLY /api/bridge/v1/* calls. Harness calls never pass
+// through here — they stay in the tab, on the user's own session.
+
+const ARC_DEFAULT_URL = "http://localhost:3000";
+const ARC_PREFIX = "/api/bridge/v1/";
+const ARC_FILES = ["arc/harness-session.js", "arc/harness-inventory.js", "arc/harness-apply.js", "arc/arc-ui.js", "arc/arc-content.js"];
+
+function normalizeArcUrl(v) {
+  try {
+    const u = new URL(String(v || "").trim());
+    if (u.protocol !== "http:" && u.protocol !== "https:") return null;
+    return u.origin;
+  } catch (e) {
+    return null;
+  }
+}
+
+async function arcConfig() {
+  const s = await chrome.storage.local.get(["arcUrl", "arcToken"]);
+  return { url: normalizeArcUrl(s.arcUrl) || ARC_DEFAULT_URL, token: s.arcToken || "" };
+}
+
+async function arcFetch(method, path, body) {
+  if (method !== "GET" && method !== "POST") return { ok: false, status: 0, error: "Blocked: method " + method };
+  if (typeof path !== "string" || !path.startsWith(ARC_PREFIX) || path.includes("..") || path.includes("//")) {
+    return { ok: false, status: 0, error: "Blocked: not an Arc bridge path" };
+  }
+  const cfg = await arcConfig();
+  const headers = { accept: "application/json", "x-arc-bridge": "v1" };
+  if (cfg.token) headers.authorization = "Bearer " + cfg.token;
+  let payload;
+  if (method === "POST") {
+    headers["content-type"] = "application/json";
+    payload = JSON.stringify(body === undefined ? {} : body);
+  }
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), path.startsWith(ARC_PREFIX + "advise") ? 120000 : 45000);
+  try {
+    const res = await fetch(cfg.url + path, { method, headers, body: payload, signal: ctl.signal, credentials: "omit", cache: "no-store" });
+    const text = await res.text();
+    let data = null;
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch (e) {
+      data = text;
+    }
+    if (!res.ok) {
+      const msg = data && typeof data === "object" ? data.statusMessage || data.message : null;
+      return { ok: false, status: res.status, error: msg || "Arc returned HTTP " + res.status };
+    }
+    return { ok: true, status: res.status, data };
+  } catch (e) {
+    const timeout = e && e.name === "AbortError";
+    return {
+      ok: false,
+      status: 0,
+      error: timeout ? "Arc did not answer in time." : "Arc is not reachable at " + cfg.url + " — start it with `aube run dev` in PSArc.",
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function badgeColor(pct) {
+  if (pct >= 85) return "#30A46C";
+  if (pct >= 50) return "#0063F7";
+  return "#D97706";
+}
+
+function accountFromUrl(url) {
+  const m = String(url || "").match(/\/account\/([^/#?]+)/);
+  return m ? decodeURIComponent(m[1]) : null;
+}
+
+async function cachedFor(accountId) {
+  const s = await chrome.storage.local.get(["arcCache"]);
+  return (s.arcCache || {})[accountId] || null;
+}
+
+async function paintTabBadge(tabId, url) {
+  const acct = accountFromUrl(url);
+  const entry = acct ? await cachedFor(acct) : null;
+  const pct = entry && entry.summary ? entry.summary.percentComplete : null;
+  try {
+    await chrome.action.setBadgeText({ tabId, text: typeof pct === "number" ? pct + "%" : "" });
+    if (typeof pct === "number") await chrome.action.setBadgeBackgroundColor({ tabId, color: badgeColor(pct) });
+  } catch (e) {
+    /* tab closed */
+  }
+}
+
+async function pingArc() {
+  const res = await arcFetch("GET", ARC_PREFIX + "ping");
+  const at = new Date().toISOString();
+  const status = res.ok
+    ? { ok: true, at, version: res.data && res.data.version, aiAvailable: Boolean(res.data && res.data.aiAvailable), authRequired: Boolean(res.data && res.data.authRequired) }
+    : { ok: false, at, error: res.error, status: res.status };
+  await chrome.storage.local.set({ arcLastPing: status });
+  try {
+    await chrome.action.setBadgeText({ text: status.ok ? "" : "off" });
+    if (!status.ok) await chrome.action.setBadgeBackgroundColor({ color: "#9CA3AF" });
+  } catch (e) {
+    /* ignore */
+  }
+  return status;
+}
+
+async function openArcTab(path) {
+  const cfg = await arcConfig();
+  const p = typeof path === "string" && path.startsWith("/") && !path.startsWith("//") ? path : "/";
+  const url = cfg.url + p;
+  const tabs = await chrome.tabs.query({ url: cfg.url + "/*" });
+  if (tabs.length) {
+    await chrome.tabs.update(tabs[0].id, { url, active: true });
+    if (tabs[0].windowId !== undefined) await chrome.windows.update(tabs[0].windowId, { focused: true });
+  } else {
+    await chrome.tabs.create({ url });
+  }
+}
+
+// Open the Arc Sync panel in a tab, injecting the bridge first when the declarative content
+// scripts did not run (self-managed origins granted from the options page, or a tab that was
+// open before the extension was installed/updated).
+async function openArcSync(tabId) {
+  try {
+    await chrome.tabs.sendMessage(tabId, { type: "arc-open" });
+    return { ok: true };
+  } catch (e) {
+    await chrome.scripting.executeScript({ target: { tabId }, files: ARC_FILES });
+    await chrome.tabs.sendMessage(tabId, { type: "arc-open" });
+    return { ok: true, injected: true };
+  }
+}
+
+const ARC_HANDLERS = {
+  "arc-api": (req) => arcFetch(req.method, req.path, req.body),
+  "arc-config": async () => {
+    const cfg = await arcConfig();
+    return { url: cfg.url, hasToken: Boolean(cfg.token) };
+  },
+  "arc-ping": () => pingArc(),
+  "arc-cache": async (req, sender) => {
+    if (!req.accountId || !req.entry) return { ok: false };
+    const s = await chrome.storage.local.get(["arcCache"]);
+    const cache = s.arcCache || {};
+    cache[req.accountId] = req.entry;
+    await chrome.storage.local.set({ arcCache: cache });
+    if (sender && sender.tab && sender.tab.id !== undefined) await paintTabBadge(sender.tab.id, sender.tab.url);
+    return { ok: true };
+  },
+  "arc-cached": async (req) => ({ entry: req.accountId ? await cachedFor(req.accountId) : null }),
+  "arc-open-tab": async (req) => {
+    await openArcTab(req.path);
+    return { ok: true };
+  },
+  "arc-open-options": async () => {
+    await chrome.runtime.openOptionsPage();
+    return { ok: true };
+  },
+  "arc-run": async (req) => {
+    if (!req.tabId || !/^https?:\/\//.test(req.url || "")) return { ok: false, error: "Open a Harness tab first." };
+    if (!accountFromUrl(req.url)) return { ok: false, error: "Open a page inside a Harness account first." };
+    try {
+      return await openArcSync(req.tabId);
+    } catch (e) {
+      const msg = String((e && e.message) || e);
+      if (/Cannot access|host permission|not allowed|Missing host permission/i.test(msg)) {
+        return { ok: false, needsPermission: true, error: "Grant access to this Harness domain." };
+      }
+      return { ok: false, error: msg };
+    }
+  },
+};
+
+chrome.runtime.onMessage.addListener((req, sender, sendResponse) => {
+  const handler = req && ARC_HANDLERS[req.type];
+  if (!handler) return undefined;
+  Promise.resolve()
+    .then(() => handler(req, sender))
+    .then((res) => sendResponse(res))
+    .catch((e) => sendResponse({ ok: false, status: 0, error: String((e && e.message) || e) }));
+  return true;
+});
+
+chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
+  if ((info.url || info.status === "complete") && tab && tab.url) paintTabBadge(tabId, tab.url);
+});
+
+chrome.alarms.create("arc-ping", { periodInMinutes: 1 });
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === "arc-ping") pingArc();
+});
+chrome.runtime.onStartup.addListener(() => pingArc());
+chrome.runtime.onInstalled.addListener(() => pingArc());

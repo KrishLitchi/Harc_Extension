@@ -11,7 +11,7 @@
   .card{background:#fff;border:1px solid #DCE3EC;border-radius:10px;padding:20px;margin-bottom:16px}
   h2{font-size:12px;text-transform:uppercase;letter-spacing:.4px;color:#5C6B7A;margin:0 0 12px}
   label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
-  input[type=text]{width:100%;padding:9px 11px;border:1px solid #DCE3EC;border-radius:7px;font-size:13px;box-sizing:border-box}
+  input[type=text],input[type=password]{width:100%;padding:9px 11px;border:1px solid #DCE3EC;border-radius:7px;font-size:13px;box-sizing:border-box}
   button{margin-top:12px;background:#0278D5;color:#fff;border:0;border-radius:7px;padding:9px 18px;font-size:13px;font-weight:700;cursor:pointer}
   button:hover{background:#0264B8}
   button.secondary{background:#fff;color:#5C6B7A;border:1px solid #DCE3EC}
@@ -30,6 +30,18 @@
 <div class="wrap">
   <h1>Harness Enterprise Advisor</h1>
   <div class="sub">Installed extension <strong id="ext-ver">v…</strong> · Configure which Harness domains the advisor can run on. All <code>*.harness.io</code> domains (including vanity URLs like <code>mycompany.harness.io</code>) are enabled by default. Add fully self-managed custom domains (e.g. <code>harness.mycompany.com</code>) below.</div>
+
+  <div class="card">
+    <h2>Arc connection</h2>
+    <label for="arc-url">Arc URL</label>
+    <input id="arc-url" type="text" placeholder="http://localhost:3000" />
+    <label for="arc-token" style="margin-top:12px">Bridge token <span style="font-weight:400;color:#7B8794">(only when Arc runs with auth on)</span></label>
+    <input id="arc-token" type="password" placeholder="Leave blank for local dev" autocomplete="off" />
+    <div class="hint">Arc Sync compares the Harness account open in your tab with the engagement plan in Arc (PS-Arc): what matches, what drifted, what is missing, red flags. A local Arc (<code>aube run dev</code>) needs no token. Harness API calls always stay in your tab on your own session; only the account inventory snapshot (names, identifiers, types and settings, never secret values) is sent to this Arc URL.</div>
+    <button id="arc-save">Save</button>
+    <button id="arc-test" class="secondary">Test connection</button>
+    <div id="arc-status" class="status"></div>
+  </div>
 
   <div class="card">
     <h2>Self-managed / on-prem Harness</h2>
@@ -54,6 +66,7 @@
   <div class="card">
     <h2>Privacy</h2>
     <div class="hint">The advisor runs entirely in your browser using your existing Harness login. Each API call carries an <code>X-Harness-Advisor</code> version header (and a per-run id) so Harness can count usage from existing access logs — no pipeline content, credentials, or personal data is sent anywhere new.</div>
+    <div class="hint">Arc Sync is separate: when you open it, it sends an account inventory snapshot to the Arc URL above (your own Arc, local by default) and writes to Harness only the create requests you review and confirm. Every write is logged in the Arc engagement.</div>
   </div>
 </div>
 <script src="options.js"></script>

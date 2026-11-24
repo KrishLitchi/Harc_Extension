@@ -26,7 +26,9 @@ async function renderOrigins() {
   const list = $("origins");
   list.innerHTML = "";
   const perms = await chrome.permissions.getAll();
-  const origins = (perms.origins || []).filter((o) => o !== "https://*.harness.io/*");
+  const { arcUrl } = await chrome.storage.local.get(["arcUrl"]);
+  const builtIn = new Set(["https://*.harness.io/*", "http://localhost/*", "http://127.0.0.1/*", (arcUrl || "") + "/*"]);
+  const origins = (perms.origins || []).filter((o) => !builtIn.has(o));
   if (!origins.length) {
     list.innerHTML = '<li style="font-family:inherit;color:#7B8794;border:0">No extra origins granted. All *.harness.io domains (incl. vanity URLs like mycompany.harness.io) are enabled by default.</li>';
     return;
@@ -127,4 +129,78 @@ chrome.storage.sync.get(["haScanProfile"]).then(({ haScanProfile }) => {
   scanFull.checked = p.preset !== "custom";
   scanGrid.style.display = scanFull.checked ? "none" : "grid";
   renderScanGrid(p);
+});
+
+// ---------------------------------------------------------------- Arc connection
+// Arc (PS-Arc) runs locally by default. The background worker proxies the in-page Arc Sync
+// panel's calls to this origin; a remote Arc must be https and needs a host permission grant.
+
+const ARC_DEFAULT = "http://localhost:3000";
+const arcStatus = (msg, ok) => {
+  const el = $("arc-status");
+  el.textContent = msg || "";
+  el.className = "status " + (ok ? "ok" : "err");
+};
+
+function arcOrigin(input) {
+  let v = (input || "").trim();
+  if (!v) return ARC_DEFAULT;
+  if (!/^https?:\/\//i.test(v)) v = "http://" + v;
+  try {
+    const u = new URL(v);
+    return u.protocol === "http:" || u.protocol === "https:" ? u.origin : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+const isLocalArc = (origin) => /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+
+async function saveArc() {
+  const origin = arcOrigin($("arc-url").value);
+  if (!origin) {
+    arcStatus("Enter a valid URL, e.g. http://localhost:3000", false);
+    return false;
+  }
+  if (!isLocalArc(origin)) {
+    if (!origin.startsWith("https://")) {
+      arcStatus("A remote Arc must use https.", false);
+      return false;
+    }
+    const granted = await chrome.permissions.request({ origins: [origin + "/*"] });
+    if (!granted) {
+      arcStatus("Permission for " + origin + " was not granted.", false);
+      return false;
+    }
+  }
+  await chrome.storage.local.set({ arcUrl: origin, arcToken: $("arc-token").value.trim() });
+  $("arc-url").value = origin;
+  arcStatus("Saved · " + origin, true);
+  return true;
+}
+
+$("arc-save").addEventListener("click", () => {
+  saveArc().catch((e) => arcStatus("Failed: " + String((e && e.message) || e), false));
+});
+
+$("arc-test").addEventListener("click", async () => {
+  try {
+    if (!(await saveArc())) return;
+    arcStatus("Testing…", true);
+    const res = await chrome.runtime.sendMessage({ type: "arc-ping" });
+    if (res && res.ok) {
+      const bits = ["Connected to Arc" + (res.version ? " v" + res.version : ""), res.aiAvailable ? "AI available" : "AI not configured (rules-only answers)"];
+      if (res.authRequired) bits.push("auth on");
+      arcStatus(bits.join(" · "), true);
+    } else {
+      arcStatus((res && res.error) || "Arc did not answer.", false);
+    }
+  } catch (e) {
+    arcStatus("Failed: " + String((e && e.message) || e), false);
+  }
+});
+
+chrome.storage.local.get(["arcUrl", "arcToken"]).then(({ arcUrl, arcToken }) => {
+  $("arc-url").value = arcUrl || ARC_DEFAULT;
+  $("arc-token").value = arcToken || "";
 });

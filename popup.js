@@ -80,6 +80,94 @@ async function init() {
   $('docs').addEventListener('click', () => chrome.tabs.create({ url: DOCS_URL }));
   $('whatsnew').addEventListener('click', () => chrome.tabs.create({ url: DOCS_URL + '/blob/main/CHANGELOG.md' }));
   $('opts').addEventListener('click', () => { chrome.runtime.openOptionsPage(); window.close(); });
+  initArc(tab);
+}
+
+// ---------------------------------------------------------------- Arc Sync launcher
+
+function accountId(url) {
+  const m = String(url || '').match(/\/account\/([^/#?]+)/);
+  return m ? decodeURIComponent(m[1]) : null;
+}
+
+function ago(iso) {
+  const s = Math.round((Date.now() - Date.parse(iso)) / 1000);
+  if (!isFinite(s) || s < 0) return '';
+  if (s < 60) return 'just now';
+  if (s < 3600) return Math.round(s / 60) + 'm ago';
+  if (s < 86400) return Math.round(s / 3600) + 'h ago';
+  return Math.round(s / 86400) + 'd ago';
+}
+
+function setArcLabel(text) {
+  $('arclbl').textContent = text;
+}
+
+async function showLastSync(acct) {
+  try {
+    const c = await chrome.runtime.sendMessage({ type: 'arc-cached', accountId: acct });
+    const e = c && c.entry;
+    if (!e || !e.summary) return;
+    const el = $('arclast');
+    const b = document.createElement('b');
+    b.textContent = (e.engagement && e.engagement.name) || 'engagement';
+    const flags = e.summary.redFlags || 0;
+    el.textContent = '';
+    el.append('Last sync · ', b, ' · ' + e.summary.percentComplete + '% matches plan' +
+      (flags ? ' · ' + flags + ' red flag' + (flags === 1 ? '' : 's') : '') + (ago(e.at) ? ' · ' + ago(e.at) : ''));
+    el.style.display = 'block';
+  } catch (err) { /* no cache yet */ }
+}
+
+async function showArcStatus() {
+  let cfg = null;
+  let ping = null;
+  try { cfg = await chrome.runtime.sendMessage({ type: 'arc-config' }); } catch (e) {}
+  try { ping = await chrome.runtime.sendMessage({ type: 'arc-ping' }); } catch (e) {}
+  const host = cfg && cfg.url ? cfg.url.replace(/^https?:\/\//, '') : 'localhost:3000';
+  const txt = $('arct');
+  const b = document.createElement('b');
+  txt.textContent = '';
+  if (ping && ping.ok) {
+    $('arcdot').classList.remove('off');
+    b.textContent = host;
+    txt.append('Arc connected · ', b);
+    $('arcmeta').textContent = [ping.version ? 'v' + ping.version : '', ping.aiAvailable ? 'AI on' : ''].filter(Boolean).join(' · ');
+  } else {
+    $('arcdot').classList.add('off');
+    b.textContent = 'aube run dev';
+    txt.append('Arc offline · start it with ', b);
+  }
+}
+
+function initArc(tab) {
+  const btn = $('arcrun');
+  const acct = tab && tab.url && parseAccount(tab.url) ? accountId(tab.url) : null;
+  if (!acct) btn.disabled = true;
+  btn.addEventListener('click', async () => {
+    if (!tab || !tab.id) return;
+    btn.disabled = true;
+    setArcLabel('Opening…');
+    try {
+      const res = await chrome.runtime.sendMessage({ type: 'arc-run', tabId: tab.id, url: tab.url });
+      if (res && res.ok) {
+        window.close();
+        return;
+      }
+      if (res && res.needsPermission) {
+        chrome.runtime.openOptionsPage();
+        window.close();
+        return;
+      }
+      showError((res && res.error) || 'Could not open Arc Sync on this tab.');
+    } catch (e) {
+      showError(String((e && e.message) || e));
+    }
+    btn.disabled = false;
+    setArcLabel('Open Arc Sync on this tab');
+  });
+  if (acct) showLastSync(acct);
+  showArcStatus();
 }
 
 init();

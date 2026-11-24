@@ -34,6 +34,14 @@
   .lk a:hover{text-decoration:underline}
   .err{font-size:11.5px;color:#B4232A;background:rgba(220,38,38,.08);border:1px solid rgba(220,38,38,.2);border-radius:8px;padding:9px 11px;margin-bottom:12px;line-height:1.45;display:none}
   .err.show{display:block}
+  .sec{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+  .sh{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}
+  .sh b{font-size:12.5px;font-weight:800;letter-spacing:-0.01em}
+  .sh span{font-size:10.5px;color:var(--ink-3);font-weight:700;letter-spacing:.02em}
+  .last{font-size:11.5px;color:var(--ink-2);line-height:1.45;margin:-4px 2px 11px}
+  .last b{color:var(--ink)}
+  .run.alt{background:var(--bg);color:var(--brand);border:1.5px solid var(--brand);box-shadow:none}
+  .run.alt svg{fill:var(--brand)}
 </style>
 </head>
 <body>
@@ -47,6 +55,13 @@
     <div class="acct" id="acct" style="display:none"><span class="g" id="dot"></span><span class="t" id="acctt"></span></div>
     <button class="run" id="run"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8V4z"/></svg> <span id="runlbl">Run audit on this tab</span></button>
     <div class="hint">Uses your current Harness session · nothing leaves your browser</div>
+    <div class="sec">
+      <div class="sh"><b>Arc Sync</b><span id="arcmeta"></span></div>
+      <div class="acct"><span class="g off" id="arcdot"></span><span class="t" id="arct">Checking Arc…</span></div>
+      <div class="last" id="arclast" style="display:none"></div>
+      <button class="run alt" id="arcrun"><svg viewBox="0 0 24 24"><path d="M12 4V1L8 5l4 4V6a6 6 0 0 1 6 6c0 1-.25 1.97-.7 2.8l1.46 1.46A7.93 7.93 0 0 0 20 12a8 8 0 0 0-8-8zm0 14a6 6 0 0 1-6-6c0-1 .25-1.97.7-2.8L5.24 7.74A7.93 7.93 0 0 0 4 12a8 8 0 0 0 8 8v3l4-4-4-4v3z"/></svg> <span id="arclbl">Open Arc Sync on this tab</span></button>
+      <div class="hint">Checks this account against the Arc plan · writes only what you confirm</div>
+    </div>
     <div class="lk"><a id="docs">Docs</a><a id="opts">Settings</a><a id="whatsnew">What's new</a></div>
   </div>
   <script src="popup.js"></script>

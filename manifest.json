@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Harness Enterprise Advisor",
-  "version": "6.6.19",
-  "description": "Audit a Harness account for CI/CD best practices, reliability, security and consolidation opportunities — runs in your logged-in Harness tab.",
+  "version": "6.7.0",
+  "description": "Audit a Harness account for best practices \u2014 and keep it in sync with the Arc implementation plan (delta, red flags, one-click apply). Runs in your logged-in Harness tab.",
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",
@@ -10,7 +10,7 @@
     "128": "icons/icon128.png"
   },
   "action": {
-    "default_title": "Harness Advisor — audit this account",
+    "default_title": "Harness Advisor + Arc Sync",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon16.png",
@@ -24,10 +24,13 @@
   },
   "permissions": [
     "scripting",
-    "storage"
+    "storage",
+    "alarms"
   ],
   "host_permissions": [
-    "https://*.harness.io/*"
+    "https://*.harness.io/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*"
   ],
   "optional_host_permissions": [
     "https://*/*"
@@ -35,5 +38,21 @@
   "options_page": "options.html",
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'self'; base-uri 'self';"
-  }
+  },
+  "version_name": "6.7.0-arc",
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.harness.io/*"
+      ],
+      "js": [
+        "arc/harness-session.js",
+        "arc/harness-inventory.js",
+        "arc/harness-apply.js",
+        "arc/arc-ui.js",
+        "arc/arc-content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
 }
