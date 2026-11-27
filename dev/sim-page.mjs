@@ -17,6 +17,7 @@ const CONTENT_SCRIPTS = [
   "/arc/advisor-audit.js",
   "/arc/arc-ui-sync.js",
   "/arc/arc-tracker.js",
+  "/arc/arc-calls.js",
   "/arc/arc-content.js",
 ];
 
@@ -44,6 +45,45 @@ export function simCustomer(accountId) {
     milestones: [],
     createdAt: "2026-11-01T00:00:00.000Z",
   };
+}
+
+const DAY_MS = 86_400_000;
+
+/**
+ * Fictional finished Call Companion calls for the demo account, dated back from `now`, with the
+ * notes Arc reads decisions and signals from. Three calls in four weeks is under the cadence an
+ * Enterprise package expects, so the Calls card and Arc's engagement status show it at risk.
+ */
+export function simCalls(now = Date.now()) {
+  const at = (daysAgo, hour) => {
+    const d = new Date(now - daysAgo * DAY_MS);
+    d.setUTCHours(hour, 0, 0, 0);
+    return d.toISOString();
+  };
+  const call = (id, n, daysAgo, minutes, title, attendees, notes) => {
+    const start = at(daysAgo, 15);
+    const end = new Date(Date.parse(start) + minutes * 60_000).toISOString();
+    return {
+      id, n, status: "finished", date: start.slice(0, 10), createdAt: start, segments: [{ start, end }], minutes,
+      eventTitle: title, attendees, agenda: [], tldr: "", final: { date: start.slice(0, 10), finishedAt: end },
+      notes: notes.map((x, i) => ({ id: id + "-n" + (i + 1), kind: x[0], text: x[1], module: x[2] || "", owner: x[3] || "", source: "manual", at: start })),
+    };
+  };
+  return [
+    call("sim-call-3", 3, 3, 60, "Weekly delivery sync", ["ise", "Dana (platform lead)", "Raj (network)"], [
+      ["decision", "Harness recommended canary deployments for the payments service; Dana declined for now and stays on rolling.", "CD"],
+      ["red", "The network team has not opened egress from the build cluster to the delegate yet, so CI is blocked.", "CI", "Raj"],
+      ["note", "The platform architects disagree with one delegate per cluster; they would rather use a shared delegate pool.", "CD", "Dana"],
+    ]),
+    call("sim-call-2", 2, 11, 45, "Governance working session", ["ise", "Dana (platform lead)"], [
+      ["decision", "Harness recommended OPA policies on every production pipeline; Dana agreed.", "CD"],
+      ["action", "ise will share the policy-as-code starter pack by Friday.", "CD"],
+    ]),
+    call("sim-call-1", 1, 20, 60, "Kickoff", ["ise", "Dana (platform lead)", "Sam (security)"], [
+      ["decision", "Dana decided to go with GitHub as the source of truth for pipeline YAML.", "CI"],
+      ["red", "The Q1 change freeze could slip the production cutover.", "", "Sam"],
+    ]),
+  ];
 }
 
 const esc = (s) => String(s).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
@@ -114,6 +154,7 @@ export function renderHarnessPage({ accountId, arcUrl }) {
 <script src="/dev/chrome-shim.js"></script>
 <script>window.__chromeShim.enter("background");</script>
 <script src="/arc/arc-notify.js"></script>
+<script src="/arc/arc-calls-collect.js"></script>
 <script src="/background.js"></script>
 <script>window.__chromeShim.enter("content");</script>
 ${scripts}
@@ -127,6 +168,9 @@ ${scripts}
     store.config = store.config || { global: {} };
     store.config.global = Object.assign({ kantataToken: "sim-kantata-token" }, store.config.global);
     if (!store.customers[${JSON.stringify(accountId)}]) store.customers[${JSON.stringify(accountId)}] = ${JSON.stringify(simCustomer(accountId))};
+    store.calls = store.calls || {};
+    const held = store.calls[${JSON.stringify(accountId)}] || [];
+    if (held.every((c) => String(c.id).startsWith("sim-call-"))) store.calls[${JSON.stringify(accountId)}] = ${JSON.stringify(simCalls())};
     await chrome.storage.local.set({ haCompanion: store, arcNotifyEndpoints: { kantata: location.origin + "/__sim/kantata/api/v1", slack: location.origin + "/__sim/slack" } });
   })();
   window.__chromeShim.ready();

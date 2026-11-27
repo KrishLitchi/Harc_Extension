@@ -70,6 +70,7 @@
         "arc/advisor-audit.js",
         "arc/arc-ui-sync.js",
         "arc/arc-tracker.js",
+        "arc/arc-calls.js",
         "arc/arc-content.js"
       ],
       "run_at": "document_idle"

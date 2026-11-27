@@ -101,10 +101,11 @@ chrome.runtime.onMessage.addListener((req, sender, sendResponse) => {
 
 const ARC_DEFAULT_URL = "http://localhost:3000";
 const ARC_PREFIX = "/api/bridge/v1/";
-const ARC_FILES = ["arc/harness-session.js", "arc/harness-inventory.js", "arc/harness-apply.js", "arc/arc-ui.js", "arc/advisor-rubric.js", "arc/advisor-audit.js", "arc/arc-ui-sync.js", "arc/arc-tracker.js", "arc/arc-content.js"];
+const ARC_FILES = ["arc/harness-session.js", "arc/harness-inventory.js", "arc/harness-apply.js", "arc/arc-ui.js", "arc/advisor-rubric.js", "arc/advisor-audit.js", "arc/arc-ui-sync.js", "arc/arc-tracker.js", "arc/arc-calls.js", "arc/arc-content.js"];
 
 // Delivery-tracker notifications (arc/arc-notify.js): the simulator page loads it as a script.
 if (typeof importScripts === "function" && !globalThis.ArcNotify) importScripts("arc/arc-notify.js");
+if (typeof importScripts === "function" && !(globalThis.ArcCalls && globalThis.ArcCalls.collect)) importScripts("arc/arc-calls-collect.js");
 const notifyDeps = () => ({ storage: chrome.storage.local, fetch: (url, init) => fetch(url, init) });
 
 function normalizeArcUrl(v) {
@@ -245,6 +246,11 @@ const ARC_HANDLERS = {
   // Only the engineer's Send click in the panel reaches this; it never runs on its own.
   "arc-notify-targets": (req) => globalThis.ArcNotify.describe(chrome.storage.local, req.accountId),
   "arc-notify-send": (req) => globalThis.ArcNotify.send(req, notifyDeps()),
+  // The Companion's stored calls and notes for this account, shaped for Arc's calls bridge. Read only.
+  "arc-calls-collect": async (req) => {
+    const s = await chrome.storage.local.get(["haCompanion"]);
+    return globalThis.ArcCalls.collect(s.haCompanion || {}, req.accountId);
+  },
   "arc-cache": async (req, sender) => {
     if (!req.accountId || !req.entry) return { ok: false };
     const s = await chrome.storage.local.get(["arcCache"]);

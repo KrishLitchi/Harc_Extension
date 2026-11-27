@@ -36,6 +36,8 @@ const STATIC = new Map([
   ["/arc/advisor-audit.js", "arc/advisor-audit.js"],
   ["/arc/arc-ui-sync.js", "arc/arc-ui-sync.js"],
   ["/arc/arc-tracker.js", "arc/arc-tracker.js"],
+  ["/arc/arc-calls.js", "arc/arc-calls.js"],
+  ["/arc/arc-calls-collect.js", "arc/arc-calls-collect.js"],
   ["/arc/arc-notify.js", "arc/arc-notify.js"],
   ["/arc/arc-content.js", "arc/arc-content.js"],
   ["/icons/icon48.png", "icons/icon48.png"],

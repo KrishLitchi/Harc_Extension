@@ -63,6 +63,7 @@
     pill: null,
     writeback: null,
     tracker: null,
+    calls: null,
     audit: null,
     auditSent: false,
     pillDismissed: false,
@@ -116,6 +117,7 @@
       },
       onWbApply: () => writeback(),
       ...(NS.tracker ? NS.tracker.handlers(trackerCtx) : {}),
+      ...(NS.calls ? NS.calls.handlers(trackerCtx) : {}),
       onApply: (items) => applyItems(items),
       onApplyAll: () => applyItems((state.report.items || []).filter((i) => i.applyable && i.status === "missing")),
       onAdvise: (target) => advise(target),
@@ -263,7 +265,7 @@
     state.auditSent = false;
     const jobs = [arc("GET", "/api/bridge/v1/sync/" + encodeURIComponent(id) + "/writeback")];
     if (state.audit) jobs.push(arc("POST", "/api/bridge/v1/audit", { engagementId: id, audit: state.audit }));
-    const tracker = NS.tracker ? NS.tracker.load(trackerCtx) : Promise.resolve();
+    const tracker = Promise.all([NS.tracker ? NS.tracker.load(trackerCtx) : null, NS.calls ? NS.calls.load(trackerCtx) : null]);
     const [preview, posted] = await Promise.allSettled(jobs);
     await tracker;
     if (preview.status === "fulfilled") showProposals(preview.value.proposals, preview.value.blocked);
@@ -460,6 +462,7 @@
     state.report = null;
     state.writeback = null;
     state.tracker = null;
+    state.calls = null;
     state.audit = null;
     NS.apply.guard(null);
     state.phase = "connecting";
