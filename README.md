@@ -32,14 +32,20 @@ Works in Chrome and other Chromium browsers (Edge, Brave, Arc).
 
 | Setting | What it is for |
 |---|---|
-| Arc URL | Where Harness Arc runs. Defaults to `http://localhost:3000`. An https Arc asks Chrome for access when you save it. |
-| Bridge token | Only for a hosted Arc that requires one. Leave blank for local Arc. |
+| Arc URL | Where Harness Arc runs. Defaults to `http://localhost:3000`. An https Arc asks Chrome for access when you save it. Or paste Arc's Google Apps Script URL (see below). |
+| Bridge token | Only for a hosted Arc that requires one. Leave blank for local Arc. Hidden and not used for an Apps Script URL. |
 | Harness base URL | Only for self-managed / on-prem Harness. |
 | Default scan profile | Full scan of all modules, or a lighter scan. |
 
 **Call Companion → Your settings / Setup**: your Kantata token (to load milestones), each customer's Slack webhook (for call recaps, sent only when you press Send) and an optional Anthropic key for Ask. All stay in this browser.
 
-Arc Sync needs a running Harness Arc. The audit, Discover and the Call Companion work without it.
+**Arc on Google Apps Script.** Paste the web app URL as the Arc URL: `https://script.google.com/a/macros/harness.io/s/<id>/dev` for stage, `…/exec` for prod. Saving asks Chrome for access to `script.google.com` and `script.googleusercontent.com`.
+
+- Sign in to Google with your harness.io account in this Chrome profile; that sign-in is the only credential (no bridge token).
+- A stage `/dev` URL only works for people with edit access to the Apps Script project. Everyone else uses `/exec`.
+- Engagement writes (writeback apply) may be turned off on the Apps Script deployment; reads and the delta still work.
+
+Arc Sync needs a reachable Harness Arc: a local one (`aube run dev`), a hosted https one, or the Apps Script web app. The audit, Discover and the Call Companion work without it.
 
 The extension uses your existing Harness login in the tab. It never asks for or stores your Harness password.
 

@@ -161,7 +161,8 @@ async function showArcStatus() {
   let ping = null;
   try { cfg = await chrome.runtime.sendMessage({ type: 'arc-config' }); } catch (e) {}
   try { ping = await chrome.runtime.sendMessage({ type: 'arc-ping' }); } catch (e) {}
-  const host = cfg && cfg.url ? cfg.url.replace(/^https?:\/\//, '') : 'localhost:3000';
+  const gas = Boolean(cfg && cfg.url && ArcOrigin.isGas(cfg.url));
+  const host = gas ? 'Apps Script ' + (/\/dev$/.test(cfg.url) ? '(stage)' : '(prod)') : cfg && cfg.url ? cfg.url.replace(/^https?:\/\//, '') : 'localhost:3000';
   const txt = $('arct');
   const b = document.createElement('b');
   txt.textContent = '';
@@ -170,6 +171,12 @@ async function showArcStatus() {
     b.textContent = host;
     txt.append('Arc connected · ', b);
     $('arcmeta').textContent = [ping.version ? 'v' + ping.version : '', ping.aiAvailable ? 'AI on' : ''].filter(Boolean).join(' · ');
+  } else if (cfg && cfg.url && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(cfg.url)) {
+    // A hosted Arc (https or Apps Script): there is nothing to start locally; show why it failed.
+    $('arcdot').classList.add('off');
+    b.textContent = host;
+    txt.append('Arc offline · ', b);
+    $('arcmeta').textContent = (ping && ping.error) || '';
   } else {
     $('arcdot').classList.add('off');
     b.textContent = 'aube run dev';

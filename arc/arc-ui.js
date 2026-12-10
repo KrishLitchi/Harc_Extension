@@ -274,9 +274,10 @@ textarea.out{width:100%;min-height:260px;border:1px solid #cfd8e6;border-radius:
       return h(
         "div",
         { class: "card" },
-        h("div", { class: "h2", text: "Arc is not running" }),
-        h("p", { class: "muted", text: "The extension talks to your local Arc. Start it, then retry:" }),
-        h("pre", { text: "cd PSArc\naube run dev" }),
+        h("div", { class: "h2", text: /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(state.arc.url) ? "Arc is not running" : "Arc is not reachable" }),
+        /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(state.arc.url)
+          ? [h("p", { class: "muted", text: "The extension talks to your local Arc. Start it, then retry:" }), h("pre", { text: "cd PSArc\naube run dev" })]
+          : h("p", { class: "muted", text: "Check the Arc URL and your sign-in (Apps Script needs your harness.io Google account in this Chrome profile), then retry." }),
         h("p", { class: "small muted", text: "Arc URL: " + state.arc.url + (state.error ? " — " + state.error : "") }),
         h("div", { class: "acts" }, h("button", { class: "btn pri", onclick: H.onRetry, text: "Retry" }), h("button", { class: "btn", onclick: H.onSettings, text: "Change Arc URL" })),
       );

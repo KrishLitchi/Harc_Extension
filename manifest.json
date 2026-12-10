@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Harness Enterprise Advisor",
-  "version": "6.7.0",
+  "version": "6.8.0",
   "description": "Audit a Harness account, check it against the engagement (HArc answers, Kantata milestones, CIS benchmark), run PS calls with the Companion, and keep the account in sync with the Arc plan (delta, red flags, Update Arc).",
   "icons": {
     "16": "icons/icon16.png",
@@ -43,7 +43,7 @@
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'self'; base-uri 'self';"
   },
-  "version_name": "6.7.0-arc",
+  "version_name": "6.8.0-arc",
   "content_scripts": [
     {
       "matches": [

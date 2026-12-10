@@ -446,6 +446,8 @@ describe("arc-ui wrong-account banner and confirms", () => {
 describe("arc-origin host permission", () => {
   beforeEach(() => {
     delete globalThis.ArcOrigin;
+    delete globalThis.ArcGas;
+    load("arc/arc-gas.js");
     load("arc-origin.js");
   });
 
@@ -471,6 +473,16 @@ describe("arc-origin host permission", () => {
     await expect(O.request(perms, "http://localhost:3000")).resolves.toBe(true);
     expect(perms.request).not.toHaveBeenCalled();
     await expect(O.has(perms, "https://arc.example.com")).resolves.toBe(false);
+  });
+
+  it("asks for both Apps Script hosts for a GAS web app URL and keeps its full path", async () => {
+    const O = globalThis.ArcOrigin;
+    const url = "https://script.google.com/a/macros/harness.io/s/AKfyc_x-1/dev";
+    expect(O.normalize(url + "?e=1#x")).toBe(url);
+    expect(O.needsGrant(url)).toBe(true);
+    const perms = { request: vi.fn(async () => true), contains: vi.fn(async () => true) };
+    await expect(O.request(perms, url)).resolves.toBe(true);
+    expect(perms.request).toHaveBeenCalledWith({ origins: ["https://script.google.com/*", "https://script.googleusercontent.com/*"] });
   });
 });
 

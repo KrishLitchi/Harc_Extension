@@ -27,7 +27,7 @@ async function renderOrigins() {
   list.innerHTML = "";
   const perms = await chrome.permissions.getAll();
   const { arcUrl } = await chrome.storage.local.get(["arcUrl"]);
-  const builtIn = new Set(["https://*.harness.io/*", "http://localhost/*", "http://127.0.0.1/*", (arcUrl || "") + "/*"]);
+  const builtIn = new Set(["https://*.harness.io/*", "http://localhost/*", "http://127.0.0.1/*", (arcUrl || "") + "/*"].concat(arcUrl && ArcOrigin.isGas(arcUrl) ? ArcOrigin.patterns(arcUrl) : []));
   const origins = (perms.origins || []).filter((o) => !builtIn.has(o));
   if (!origins.length) {
     list.innerHTML = '<li style="font-family:inherit;color:#7B8794;border:0">No extra origins granted. All *.harness.io domains (incl. vanity URLs like mycompany.harness.io) are enabled by default.</li>';
@@ -134,6 +134,7 @@ chrome.storage.sync.get(["haScanProfile"]).then(({ haScanProfile }) => {
 // ---------------------------------------------------------------- Arc connection
 // Arc (PS-Arc) runs locally by default. The background worker proxies the in-page Arc Sync
 // panel's calls to this origin; a remote Arc must be https and needs a host permission grant.
+// Arc on Google Apps Script keeps its full web app URL (…/exec or …/dev); Google sign-in replaces the token.
 
 const ARC_DEFAULT = "http://localhost:3000";
 const arcStatus = (msg, ok) => {
@@ -145,7 +146,8 @@ const arcStatus = (msg, ok) => {
 function arcOrigin(input) {
   let v = (input || "").trim();
   if (!v) return ARC_DEFAULT;
-  if (!/^https?:\/\//i.test(v)) v = "http://" + v;
+  if (!/^https?:\/\//i.test(v)) v = (/^script\.google\.com\//i.test(v) ? "https://" : "http://") + v;
+  if (ArcOrigin.isGas(v)) return ArcOrigin.normalize(v);
   try {
     const u = new URL(v);
     return u.protocol === "http:" || u.protocol === "https:" ? u.origin : null;
@@ -155,6 +157,12 @@ function arcOrigin(input) {
 }
 
 const isLocalArc = (origin) => /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+
+// The bridge token does not apply to Apps Script: hide it while the field holds a web app URL.
+function syncTokenRow() {
+  $("arc-token-row").style.display = ArcOrigin.isGas(arcOrigin($("arc-url").value)) ? "none" : "";
+}
+$("arc-url").addEventListener("input", syncTokenRow);
 
 // Called straight from the Save / Test click handlers: the permission request must be the first
 // async step so Chrome still sees the user gesture.
@@ -172,9 +180,12 @@ async function saveArc() {
     arcStatus("Permission for " + origin + " was not granted.", false);
     return false;
   }
-  await chrome.storage.local.set({ arcUrl: origin, arcToken: $("arc-token").value.trim() });
+  const gas = ArcOrigin.isGas(origin);
+  // Apps Script ignores the token (Google sign-in is the gate); keep the stored one for a later switch back.
+  await chrome.storage.local.set(gas ? { arcUrl: origin } : { arcUrl: origin, arcToken: $("arc-token").value.trim() });
   $("arc-url").value = origin;
-  arcStatus("Saved · " + origin, true);
+  syncTokenRow();
+  arcStatus("Saved · " + origin + (gas ? " · Google Apps Script (signed-in harness.io Google account)" : ""), true);
   return true;
 }
 
@@ -202,6 +213,7 @@ $("arc-test").addEventListener("click", async () => {
 chrome.storage.local.get(["arcUrl", "arcToken"]).then(async ({ arcUrl, arcToken }) => {
   $("arc-url").value = arcUrl || ARC_DEFAULT;
   $("arc-token").value = arcToken || "";
+  syncTokenRow();
   // A remote Arc whose access was never granted (or was removed): say how to fix it.
   if (arcUrl && !(await ArcOrigin.has(chrome.permissions, arcUrl))) {
     arcStatus("Chrome has no access to " + ArcOrigin.normalize(arcUrl) + " yet — click Save to grant it.", false);

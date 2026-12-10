@@ -106,9 +106,14 @@ const ARC_FILES = ["arc/harness-session.js", "arc/harness-inventory.js", "arc/ha
 // Delivery-tracker notifications (arc/arc-notify.js): the simulator page loads it as a script.
 if (typeof importScripts === "function" && !globalThis.ArcNotify) importScripts("arc/arc-notify.js");
 if (typeof importScripts === "function" && !(globalThis.ArcCalls && globalThis.ArcCalls.collect)) importScripts("arc/arc-calls-collect.js");
+// Arc hosted on Google Apps Script (arc/arc-gas.js): URL recognition and the envelope transport.
+if (typeof importScripts === "function" && !globalThis.ArcGas) importScripts("arc/arc-gas.js");
 const notifyDeps = () => ({ storage: chrome.storage.local, fetch: (url, init) => fetch(url, init) });
 
+// An Apps Script web app keeps its full path (/macros/s/<id>/exec); any other Arc is its origin.
 function normalizeArcUrl(v) {
+  const gas = globalThis.ArcGas && globalThis.ArcGas.parse(v);
+  if (gas) return gas;
   try {
     const u = new URL(String(v || "").trim());
     if (u.protocol !== "http:" && u.protocol !== "https:") return null;
@@ -120,7 +125,20 @@ function normalizeArcUrl(v) {
 
 async function arcConfig() {
   const s = await chrome.storage.local.get(["arcUrl", "arcToken"]);
-  return { url: normalizeArcUrl(s.arcUrl) || ARC_DEFAULT_URL, token: s.arcToken || "" };
+  const url = normalizeArcUrl(s.arcUrl) || ARC_DEFAULT_URL;
+  const gas = Boolean(globalThis.ArcGas && globalThis.ArcGas.isGas(url));
+  // Apps Script: Google sign-in is the gate, so no bridge token is ever sent there.
+  return { url, token: gas ? "" : s.arcToken || "", gas };
+}
+
+const isLocalArc = (url) => /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(url);
+
+function extensionVersion() {
+  try {
+    return chrome.runtime.getManifest().version;
+  } catch (e) {
+    return "";
+  }
 }
 
 async function arcFetch(method, path, body) {
@@ -129,6 +147,7 @@ async function arcFetch(method, path, body) {
     return { ok: false, status: 0, error: "Blocked: not an Arc bridge path" };
   }
   const cfg = await arcConfig();
+  if (cfg.gas) return arcFetchGas(cfg, method, path, body);
   const headers = { accept: "application/json", "x-arc-bridge": "v1" };
   if (cfg.token) headers.authorization = "Bearer " + cfg.token;
   let payload;
@@ -158,8 +177,22 @@ async function arcFetch(method, path, body) {
     return {
       ok: false,
       status: 0,
-      error: timeout ? "Arc did not answer in time." : "Arc is not reachable at " + cfg.url + " — start it with `aube run dev` in PSArc.",
+      error: timeout ? "Arc did not answer in time." : "Arc is not reachable at " + cfg.url + (isLocalArc(cfg.url) ? " — start it with `aube run dev` in PSArc." : "."),
     };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Arc on Google Apps Script: one POST envelope to the web app, on the user's Google session.
+async function arcFetchGas(cfg, method, path, body) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), path.startsWith(ARC_PREFIX + "advise") ? 120000 : 45000);
+  try {
+    return await globalThis.ArcGas.bridge((url, init) => fetch(url, init), cfg.url, method, path, body, extensionVersion(), ctl.signal);
+  } catch (e) {
+    const timeout = e && e.name === "AbortError";
+    return { ok: false, status: 0, error: timeout ? "Arc did not answer in time." : globalThis.ArcGas.UNREACHABLE };
   } finally {
     clearTimeout(timer);
   }
@@ -212,8 +245,9 @@ async function pingArc() {
 async function openArcTab(path) {
   const cfg = await arcConfig();
   const p = typeof path === "string" && path.startsWith("/") && !path.startsWith("//") ? path : "/";
-  const url = cfg.url + p;
-  const tabs = await chrome.tabs.query({ url: cfg.url + "/*" });
+  // Apps Script: the hash route's query (/#/?e=<id>&p=account-sync) moves onto the web app URL.
+  const url = cfg.gas ? globalThis.ArcGas.tabUrl(cfg.url, p) : cfg.url + p;
+  const tabs = await chrome.tabs.query({ url: cfg.gas ? globalThis.ArcGas.tabPattern(cfg.url) : cfg.url + "/*" });
   if (tabs.length) {
     await chrome.tabs.update(tabs[0].id, { url, active: true });
     if (tabs[0].windowId !== undefined) await chrome.windows.update(tabs[0].windowId, { focused: true });
@@ -240,7 +274,7 @@ const ARC_HANDLERS = {
   "arc-api": (req) => arcFetch(req.method, req.path, req.body),
   "arc-config": async () => {
     const cfg = await arcConfig();
-    return { url: cfg.url, hasToken: Boolean(cfg.token) };
+    return { url: cfg.url, hasToken: Boolean(cfg.token), gas: cfg.gas };
   },
   "arc-ping": () => pingArc(),
   // Only the engineer's Send click in the panel reaches this; it never runs on its own.
